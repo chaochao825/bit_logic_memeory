@@ -21,6 +21,26 @@ arithmetic. Signed common-subexpression elimination (CSE) shares exact
 `x_i + x_j` and `x_i - x_j` terms across codewords. Runtime data contains VQ
 indices, not scalar ternary weights.
 
+## Hierarchical VQ V2
+
+The latest branch adds a task-aware hierarchy:
+
+```text
+global ternary codebook
++ group-cluster-local codebooks
++ frequency-ranked hardwired head
++ exact direct fallback
+```
+
+Against an activation-matched control, task-aware training wins held-out NMSE
+on 38 of 48 approximate pairs and reduces the median NMSE by 23.95%. The
+scientific result is still a joint Negative: no approximate row reaches both
+`description_bpw < 1.58` and `output_nmse < 1e-3`.
+
+Python and Chisel/CIRCT fixed-model RTL both pass independent VCS
+testbenches. Eleven controlled Design Compiler runs pass their health gates;
+mapped area/latency results are Mixed and remain pre-layout estimates.
+
 ## Current Verdict
 
 The implementation and RTL flow are functionally validated, but the present
@@ -38,6 +58,10 @@ VQ models do not pass the joint model-quality gate.
 | Yosys generic mapping | PASS, 7 / 7 designs |
 | Design Compiler codebook engines | PASS, 9 / 9 |
 | Integrated VQ tile area break-even | Conditional Positive at high reuse |
+| V2 fair task-aware NMSE wins | 38 / 48 approximate pairs |
+| V2 joint `bpw < 1.58`, `NMSE < 1e-3` | 0 / 48 |
+| V2 Python + Chisel VCS | PASS, 3 / 3 runs |
+| V2 controlled Design Compiler runs | PASS, 11 / 11 |
 | Overall VQ + hardwired codebook GO | NO-GO |
 
 The best evaluated point below `1.2 bpw` is activation-aware `d=8, K=64`
@@ -74,6 +98,8 @@ overall positive model result.
 ## Implementations
 
 - Python VQ training: weight MSE, activation-aware, and product VQ.
+- Task-aware hierarchical VQ: global/local codebooks, Fisher-style row
+  importance, frequency-aware heads, and exact direct fallback.
 - Practical rate accounting: indices, entropy, codebook, metadata, palettes,
   escape bitmap, and exact escape payload.
 - Python RTL generation: direct, Signed CSE, width-aware Signed CSE,
@@ -94,10 +120,14 @@ does expose runtime 2-bit ternary coefficients by design.
 - [VQ theory and rate accounting](docs/VQ_THEORY.md)
 - [Hardwired architecture and synthesis boundary](docs/VQ_HARDWARE_ARCHITECTURE.md)
 - [Final VQ analysis](docs/VQ_FINAL_ANALYSIS.md)
+- [Hierarchical VQ V2 method and results](docs/HIERARCHICAL_VQ_V2_RESULTS.md)
+- [Hierarchical VQ V2 review](reports/HIERARCHICAL_VQ_V2_REVIEW.md)
 - [Reproducibility commands](docs/REPRODUCIBILITY.md)
 - [Mandatory review gates](docs/REVIEW_GATES.md)
 - [One-page current summary](VQ_HARDWIRED_CODEBOOK_SUMMARY.md)
 - [Chisel implementation](chisel_vq_codebook/README.md)
+- [Chisel hierarchical VQ implementation](chisel_hierarchical_vq/README.md)
+- [One-page V2 summary](HIERARCHICAL_VQ_V2_SUMMARY.md)
 
 Machine-readable results are under [`results/`](results), codebook mappings
 under [`mapping/vq_codebook/`](mapping/vq_codebook), generated SystemVerilog
@@ -109,7 +139,7 @@ under [`rtl/`](rtl), and self-checking testbenches under [`sim/`](sim).
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-The current regression has 86 passing tests and one environment-dependent
+The current regression has 110 passing tests and one environment-dependent
 skip. Model checkpoints, trained artifact payloads, private EDA libraries,
 credentials, build caches, simulator logs, and archived netlists are not
 published.

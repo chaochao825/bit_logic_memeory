@@ -1,0 +1,2 @@
+ChiselHvqDirect_l0_q_proj_d8_r16_g8_h16_e0_125_mfb0e4989_6d549163.sv
+ChiselHvqHybrid_l0_q_proj_d8_r16_g8_h16_e0_125_mfb0e4989_6d549163.sv

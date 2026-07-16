@@ -192,6 +192,7 @@ def assign_codewords(
     distortion_type: str = "mse",
     covariance_diag: Optional[np.ndarray] = None,
     covariance: Optional[np.ndarray] = None,
+    sample_weights: Optional[np.ndarray] = None,
     chunk_size: int = 4096,
 ) -> Tuple[np.ndarray, np.ndarray]:
     x = validate_ternary(blocks, "blocks")
@@ -201,6 +202,7 @@ def assign_codewords(
     groups = np.asarray(group_ids, dtype=np.int32)
     if groups.shape != (x.shape[0],):
         raise ValueError("group_ids must have one entry per block")
+    weights = _validate_sample_weights(sample_weights, x.shape[0])
     group_count = int(groups.max()) + 1 if groups.size else 0
     diag, cov = _validate_distortion_inputs(
         distortion_type,
@@ -226,22 +228,45 @@ def assign_codewords(
         )
         local = np.argmin(distances, axis=1)
         indices[start:end] = local
-        errors[start:end] = distances[np.arange(end - start), local]
+        selected_error = distances[np.arange(end - start), local]
+        if weights is not None:
+            selected_error = selected_error * weights[start:end]
+        errors[start:end] = selected_error
     return indices, errors
+
+
+def _validate_sample_weights(
+    sample_weights: Optional[np.ndarray],
+    sample_count: int,
+) -> Optional[np.ndarray]:
+    if sample_weights is None:
+        return None
+    weights = np.asarray(sample_weights, dtype=np.float64)
+    if weights.shape != (sample_count,):
+        raise ValueError("sample_weights must have one entry per block")
+    if not np.isfinite(weights).all() or np.any(weights < 0.0):
+        raise ValueError("sample_weights must be finite and non-negative")
+    if sample_count and float(weights.sum()) <= 0.0:
+        raise ValueError("sample_weights must have positive total weight")
+    return weights
 
 
 def _sample_training_set(
     blocks: np.ndarray,
     group_ids: np.ndarray,
+    sample_weights: Optional[np.ndarray],
     max_train_blocks: int,
     rng: np.random.Generator,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> Tuple[np.ndarray, np.ndarray, Optional[np.ndarray]]:
     if max_train_blocks <= 0 or blocks.shape[0] <= max_train_blocks:
-        return blocks, group_ids
+        return blocks, group_ids, sample_weights
     selected = np.sort(
         rng.choice(blocks.shape[0], size=max_train_blocks, replace=False)
     )
-    return blocks[selected], group_ids[selected]
+    selected_weights = (
+        sample_weights[selected] if sample_weights is not None else None
+    )
+    return blocks[selected], group_ids[selected], selected_weights
 
 
 def _kmeans_plus_plus_init(
@@ -252,6 +277,7 @@ def _kmeans_plus_plus_init(
     distortion_type: str,
     covariance_diag: Optional[np.ndarray],
     covariance: Optional[np.ndarray],
+    sample_weights: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     if samples.shape[0] == 0:
         raise ValueError("cannot initialize a codebook from zero blocks")
@@ -260,14 +286,30 @@ def _kmeans_plus_plus_init(
         pool_idx = np.sort(rng.choice(samples.shape[0], pool_limit, replace=False))
         pool = samples[pool_idx]
         pool_groups = group_ids[pool_idx]
+        pool_weights = (
+            sample_weights[pool_idx] if sample_weights is not None else None
+        )
     else:
         pool = samples
         pool_groups = group_ids
+        pool_weights = sample_weights
 
-    unique, first_index = np.unique(pool, axis=0, return_index=True)
+    unique, first_index, inverse = np.unique(
+        pool, axis=0, return_index=True, return_inverse=True
+    )
     unique_groups = pool_groups[first_index]
+    unique_weights = None
+    if pool_weights is not None:
+        unique_weights = np.bincount(
+            inverse,
+            weights=pool_weights,
+            minlength=unique.shape[0],
+        ).astype(np.float64)
     target = min(k, unique.shape[0])
-    first = int(rng.integers(0, unique.shape[0]))
+    if unique_weights is None:
+        first = int(rng.integers(0, unique.shape[0]))
+    else:
+        first = int(rng.choice(unique.shape[0], p=unique_weights / unique_weights.sum()))
     selected = [first]
     distances = _distance_matrix(
         unique,
@@ -279,6 +321,8 @@ def _kmeans_plus_plus_init(
     )[:, 0]
     for _ in range(1, target):
         weights = np.maximum(distances, 0.0)
+        if unique_weights is not None:
+            weights = weights * unique_weights
         weights[selected] = 0.0
         total = float(weights.sum())
         if total <= 0.0:
@@ -312,12 +356,21 @@ def _update_mse(
     samples: np.ndarray,
     indices: np.ndarray,
     old_codebook: np.ndarray,
+    sample_weights: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     updated = old_codebook.copy()
     for code_id in range(old_codebook.shape[0]):
-        assigned = samples[indices == code_id]
+        mask = indices == code_id
+        assigned = samples[mask]
         if assigned.size:
-            updated[code_id] = np.rint(assigned.mean(axis=0)).clip(-1, 1)
+            if sample_weights is None:
+                means = assigned.mean(axis=0)
+            else:
+                weights = sample_weights[mask]
+                if float(weights.sum()) <= 0.0:
+                    continue
+                means = np.average(assigned, axis=0, weights=weights)
+            updated[code_id] = np.rint(means).clip(-1, 1)
     return updated.astype(np.int8)
 
 
@@ -327,6 +380,7 @@ def _update_activation_diag(
     indices: np.ndarray,
     old_codebook: np.ndarray,
     covariance_diag: np.ndarray,
+    sample_weights: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     updated = old_codebook.copy()
     for code_id in range(old_codebook.shape[0]):
@@ -334,6 +388,8 @@ def _update_activation_diag(
         if not np.any(mask):
             continue
         weights = covariance_diag[group_ids[mask]]
+        if sample_weights is not None:
+            weights = weights * sample_weights[mask, None]
         denominator = weights.sum(axis=0)
         numerator = (weights * samples[mask]).sum(axis=0)
         means = np.divide(
@@ -352,6 +408,7 @@ def _update_activation_full(
     indices: np.ndarray,
     old_codebook: np.ndarray,
     covariance: np.ndarray,
+    sample_weights: Optional[np.ndarray] = None,
     coordinate_passes: int = 2,
 ) -> np.ndarray:
     updated = old_codebook.copy().astype(np.int8)
@@ -361,6 +418,10 @@ def _update_activation_full(
         if not np.any(mask):
             continue
         sigmas = covariance[group_ids[mask]]
+        if sample_weights is not None:
+            if float(sample_weights[mask].sum()) <= 0.0:
+                continue
+            sigmas = sigmas * sample_weights[mask, None, None]
         assigned = samples[mask].astype(np.float64, copy=False)
         a_matrix = sigmas.sum(axis=0)
         b_vector = np.einsum("nij,nj->i", sigmas, assigned, optimize=True)
@@ -419,6 +480,7 @@ def fit_ternary_vq(
     distortion_type: str = "mse",
     covariance_diag: Optional[np.ndarray] = None,
     covariance: Optional[np.ndarray] = None,
+    sample_weights: Optional[np.ndarray] = None,
     seed: int = 20260716,
     max_iterations: int = 30,
     max_train_blocks: int = 200_000,
@@ -433,6 +495,7 @@ def fit_ternary_vq(
     groups = np.asarray(group_ids, dtype=np.int32)
     if groups.shape != (x.shape[0],):
         raise ValueError("group_ids must have one entry per block")
+    weights = _validate_sample_weights(sample_weights, x.shape[0])
     group_count = int(groups.max()) + 1 if groups.size else 0
     diag, cov = _validate_distortion_inputs(
         distortion_type,
@@ -442,8 +505,8 @@ def fit_ternary_vq(
         covariance,
     )
     rng = np.random.default_rng(seed)
-    train_x, train_groups = _sample_training_set(
-        x, groups, max_train_blocks, rng
+    train_x, train_groups, train_weights = _sample_training_set(
+        x, groups, weights, max_train_blocks, rng
     )
     codebook = _kmeans_plus_plus_init(
         train_x,
@@ -453,6 +516,7 @@ def fit_ternary_vq(
         distortion_type,
         diag,
         cov,
+        train_weights,
     )
     history: list[float] = []
     converged = False
@@ -467,9 +531,13 @@ def fit_ternary_vq(
             distortion_type=distortion_type,
             covariance_diag=diag,
             covariance=cov,
+            sample_weights=train_weights,
             chunk_size=chunk_size,
         )
-        history.append(float(train_error.mean()))
+        if train_weights is None:
+            history.append(float(train_error.mean()))
+        else:
+            history.append(float(train_error.sum() / train_weights.sum()))
         counts = np.bincount(train_indices, minlength=codebook.shape[0])
         dead = np.flatnonzero(counts == 0)
         if dead.size:
@@ -484,16 +552,31 @@ def fit_ternary_vq(
             continue
 
         if distortion_type == "mse":
-            updated = _update_mse(train_x, train_indices, codebook)
+            updated = _update_mse(
+                train_x,
+                train_indices,
+                codebook,
+                train_weights,
+            )
         elif distortion_type == "activation_diag":
             assert diag is not None
             updated = _update_activation_diag(
-                train_x, train_groups, train_indices, codebook, diag
+                train_x,
+                train_groups,
+                train_indices,
+                codebook,
+                diag,
+                train_weights,
             )
         else:
             assert cov is not None
             updated = _update_activation_full(
-                train_x, train_groups, train_indices, codebook, cov
+                train_x,
+                train_groups,
+                train_indices,
+                codebook,
+                cov,
+                train_weights,
             )
 
         unchanged_assignment = (
@@ -514,6 +597,7 @@ def fit_ternary_vq(
         distortion_type=distortion_type,
         covariance_diag=diag,
         covariance=cov,
+        sample_weights=weights,
         chunk_size=chunk_size,
     )
     compact_codebook, compact_indices = _compact_codebook(codebook, full_indices)
@@ -525,6 +609,7 @@ def fit_ternary_vq(
             distortion_type=distortion_type,
             covariance_diag=diag,
             covariance=cov,
+            sample_weights=weights,
             chunk_size=chunk_size,
         )
     return VQFit(

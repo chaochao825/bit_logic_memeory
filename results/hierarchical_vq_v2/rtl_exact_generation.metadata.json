@@ -1,0 +1,53 @@
+{
+  "artifact": "work/hierarchical_vq_v2_stage/models_smoke/layer0_q_proj_d8_kg16_kl4_q2_l16_h0p0_lm_loss_gradient_fisher_diag_s20270475.npz",
+  "weight_artifact": "work/vq_phase_a_extended/blocks/layer0_q_proj_rows256_6d549163a7118ac8.npz",
+  "testbench_top": "tb_hvq_l0_q_proj_d8_r16_g8_h16_e0_0_ma088bdaa_6d549163",
+  "expected_tests": 25,
+  "expected_comparisons": 800,
+  "local_validation": [
+    {
+      "tool": "verilator",
+      "stage": "lint",
+      "top_module": "hvq_l0_q_proj_d8_r16_g8_h16_e0_0_ma088bdaa_6d549163_direct",
+      "status": "PASS",
+      "returncode": 0
+    },
+    {
+      "tool": "verilator",
+      "stage": "lint",
+      "top_module": "hvq_l0_q_proj_d8_r16_g8_h16_e0_0_ma088bdaa_6d549163_hybrid",
+      "status": "PASS",
+      "returncode": 0
+    },
+    {
+      "tool": "verilator",
+      "stage": "simulation",
+      "status": "UNSUPPORTED",
+      "reason": "Verilator 4.036 2020-06-06 rev v4.036 lacks --binary timing testbench support"
+    },
+    {
+      "tool": "iverilog",
+      "stage": "simulation",
+      "status": "UNAVAILABLE"
+    },
+    {
+      "tool": "yosys",
+      "stage": "synth_check",
+      "top_module": "hvq_l0_q_proj_d8_r16_g8_h16_e0_0_ma088bdaa_6d549163_direct",
+      "status": "UNAVAILABLE"
+    },
+    {
+      "tool": "yosys",
+      "stage": "synth_check",
+      "top_module": "hvq_l0_q_proj_d8_r16_g8_h16_e0_0_ma088bdaa_6d549163_hybrid",
+      "status": "UNAVAILABLE"
+    }
+  ],
+  "contract": {
+    "throughput": "one input group per accepted cycle",
+    "latency": "GROUPS accepted cycles from i_w_start to registered o_r_valid result",
+    "backpressure": "none",
+    "reset": "asynchronous active-low",
+    "runtime_weight_memory": "none"
+  }
+}

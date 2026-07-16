@@ -1,0 +1,7 @@
+{
+  "manifest": "results/hierarchical_vq_v2/vcs_run_manifest.json",
+  "archive_root": "external://eda-archive",
+  "run_count": 3,
+  "failed_runs": [],
+  "claim_boundary": "The VCS runs establish bit-exact agreement for the generated 16-row by 8-group crop and supplied vectors, not formal equivalence for every possible artifact."
+}

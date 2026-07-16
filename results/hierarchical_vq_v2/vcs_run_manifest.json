@@ -1,0 +1,26 @@
+[
+  {
+    "run_id": "20260717-004353-169-sim-hvq_l0_q_proj_d8_r16_g8_h16_e0_0_ma088bdaa_6d549163",
+    "generator": "python",
+    "representation": "exact_hamming_0",
+    "reset_style": "asynchronous_active_low",
+    "expected_tests": 25,
+    "expected_comparisons": 800
+  },
+  {
+    "run_id": "20260717-004415-169-sim-hvq_l0_q_proj_d8_r16_g8_h16_e0_125_mfb0e4989_6d549163",
+    "generator": "python",
+    "representation": "approx_hamming_0p125",
+    "reset_style": "asynchronous_active_low",
+    "expected_tests": 25,
+    "expected_comparisons": 800
+  },
+  {
+    "run_id": "20260717-013103-169-sim-chisel_hvq_l0_q_proj_d8_r16_g8_h16_e0_125_mfb0e4989_6d549163",
+    "generator": "chisel_circt",
+    "representation": "approx_hamming_0p125",
+    "reset_style": "synchronous_active_low",
+    "expected_tests": 25,
+    "expected_comparisons": 800
+  }
+]

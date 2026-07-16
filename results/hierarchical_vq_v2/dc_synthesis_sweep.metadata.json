@@ -1,0 +1,8 @@
+{
+  "manifest": "results/hierarchical_vq_v2/dc_run_manifest.json",
+  "archive_root": "external://eda-archive",
+  "run_count": 11,
+  "comparison_count": 6,
+  "failed_runs": [],
+  "claim_boundary": "DC compile_ultra at SCC28 TT 0.8V 25C. Area and delay are synthesis estimates; power is vectorless low-effort and is not activity-based PPA."
+}

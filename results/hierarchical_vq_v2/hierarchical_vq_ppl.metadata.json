@@ -1,0 +1,14 @@
+{
+  "python": "external://conda/bitnet/bin/python",
+  "torch_version": "2.6.0+cu124",
+  "cuda_version": "12.4",
+  "device": "cuda:0",
+  "model_checkpoint": "external://models/bitnet_b1_58-3B",
+  "datasets": {
+    "c4": "external://datasets/c4-validation.arrow",
+    "wikitext2": "external://datasets/wikitext-test.arrow"
+  },
+  "eval_sequences": 8,
+  "sequence_length": 2048,
+  "scope": "single full-tensor projection substitution"
+}

@@ -1,0 +1,11 @@
+{
+  "case_count": 72,
+  "failure_count": 0,
+  "failures": [],
+  "joint_score": {
+    "lambda_rate": 0.02,
+    "lambda_head": 0.01,
+    "lambda_fallback": 0.05
+  },
+  "claim_boundary": "task-aware means LM-loss-gradient row weighting; this is not end-to-end QAT"
+}

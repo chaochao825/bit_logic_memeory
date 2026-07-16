@@ -1,0 +1,131 @@
+{
+  "status": "PASS",
+  "functional_validation": "PASS",
+  "task_aware_quality_trend": "POSITIVE",
+  "joint_quality_hardware_result": "NEGATIVE",
+  "mapped_hardware_result": "MIXED",
+  "fair_sweep_rows_per_method": 72,
+  "approximate_pair_count": 48,
+  "task_nmse_wins": 38,
+  "task_joint_score_wins": 30,
+  "median_task_to_matched_nmse_ratio": 0.7604980669800034,
+  "full_q_proj_task_to_matched_nmse_ratio": 0.7629866826568856,
+  "best_under_1p58": {
+    "artifact_id": "layer0_q_proj_d16_kg32_kl4_q2_l32_h0p125_lm_loss_gradient_fisher_diag_s20280163",
+    "description_bpw": 1.520983300920233,
+    "output_nmse": 0.0065699549197185785,
+    "hardwired_fraction": 0.13060546875,
+    "term_reduction": 0.011504315521285835
+  },
+  "joint_positive_rows": 0,
+  "vcs_runs": 3,
+  "vcs_tests": 75,
+  "vcs_comparisons": 2400,
+  "dc_runs": 11,
+  "failed_checks": [],
+  "checks": [
+    {
+      "agent": "ArtifactEquivalenceReview",
+      "check": "matched task and activation-only sweep grid",
+      "status": "PASS",
+      "detail": "task=72, matched=72, identical keys=True"
+    },
+    {
+      "agent": "ArtifactEquivalenceReview",
+      "check": "task signal labels",
+      "status": "PASS",
+      "detail": "gradient-aware and matched-uniform rows are explicitly separated"
+    },
+    {
+      "agent": "ArtifactEquivalenceReview",
+      "check": "sweep execution status",
+      "status": "PASS",
+      "detail": "all 144 fair-sweep rows report PASS"
+    },
+    {
+      "agent": "ArtifactEquivalenceReview",
+      "check": "zero-Hamming exact fallback",
+      "status": "PASS",
+      "detail": "exact rows=48; all reconstruct exactly=True"
+    },
+    {
+      "agent": "ArtifactEquivalenceReview",
+      "check": "task-aware trend recomputation",
+      "status": "PASS",
+      "detail": "NMSE wins=38/48, joint-score wins=30/48, median NMSE ratio=0.760498"
+    },
+    {
+      "agent": "ResultAuditAgent",
+      "check": "joint quality and rate claim gate",
+      "status": "PASS",
+      "detail": "qualifying approximate rows=0; best NMSE under 1.58 bpw=0.00656995"
+    },
+    {
+      "agent": "ArtifactEquivalenceReview",
+      "check": "full q_proj matched comparison",
+      "status": "PASS",
+      "detail": "task NMSE=0.01007878, matched NMSE=0.01320964, ratio=0.762987"
+    },
+    {
+      "agent": "ArtifactEquivalenceReview",
+      "check": "limited perplexity smoke",
+      "status": "PASS",
+      "detail": "six rows PASS; maximum absolute relative change 0.091347%"
+    },
+    {
+      "agent": "RTLQualityReview",
+      "check": "rtl_exact_generation.csv static scan",
+      "status": "PASS",
+      "detail": "design rows=2"
+    },
+    {
+      "agent": "RTLQualityReview",
+      "check": "rtl_approx_generation.csv static scan",
+      "status": "PASS",
+      "detail": "design rows=2"
+    },
+    {
+      "agent": "ArtifactEquivalenceReview",
+      "check": "independent VCS references",
+      "status": "PASS",
+      "detail": "3 runs, 75 vectors, 2,400 direct/hybrid/Python comparisons"
+    },
+    {
+      "agent": "RTLQualityReview",
+      "check": "Chisel compile and CIRCT emission",
+      "status": "PASS",
+      "detail": "compile=PASS, emit=PASS, VCS validation=PASS"
+    },
+    {
+      "agent": "RTLQualityReview",
+      "check": "CIRCT Yosys-compatible lowering",
+      "status": "PASS",
+      "detail": "local variables and packed arrays are disabled at emission"
+    },
+    {
+      "agent": "RTLQualityReview",
+      "check": "emitted production RTL forbidden construct scan",
+      "status": "PASS",
+      "detail": "files=2, findings=[]"
+    },
+    {
+      "agent": "RTLQualityReview",
+      "check": "Design Compiler health gate",
+      "status": "PASS",
+      "detail": "11/11 runs meet timing with no errors, black boxes, or VER-318"
+    },
+    {
+      "agent": "RTLQualityReview",
+      "check": "front-end temporary optimization audit",
+      "status": "PASS",
+      "detail": "LINT-1 temporaries do not remain in final check_design reports"
+    },
+    {
+      "agent": "ArtifactEquivalenceReview",
+      "check": "exact RTL synthesis identity",
+      "status": "PASS",
+      "detail": "Python exact-hybrid and direct map to identical area and QoR path"
+    }
+  ],
+  "claim_boundary": "Task-aware V2 shows a repeatable distortion improvement, but no approximate fair-sweep point satisfies output NMSE < 1e-3 under 1.58 bpw. DC results are pre-layout synthesis estimates; power is vectorless and not an activity-based PPA claim."
+}

@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-07-17 01:49:23",
+  "artifact": "work/hierarchical_vq_v2/layer0_q_proj_d8_kg16_kl4_q2_l16_h0p125_lm_loss_gradient_fisher_diag_s20270475.npz",
+  "artifact_id": "layer0_q_proj_d8_kg16_kl4_q2_l16_h0p125_lm_loss_gradient_fisher_diag_s20270475",
+  "project": "chisel_hierarchical_vq",
+  "direct_top": "ChiselHvqDirect_l0_q_proj_d8_r16_g8_h16_e0_125_mfb0e4989_6d549163",
+  "hybrid_top": "ChiselHvqHybrid_l0_q_proj_d8_r16_g8_h16_e0_125_mfb0e4989_6d549163",
+  "testbench_top": "tb_chisel_hvq_l0_q_proj_d8_r16_g8_h16_e0_125_mfb0e4989_6d549163",
+  "rows": 16,
+  "groups": 8,
+  "vector_dim": 8,
+  "x_width": 8,
+  "acc_width": 15,
+  "route_sha256_16": "fb0e4989b464a1e6",
+  "weight_region_sha256_16": "6d549163a7118ac8",
+  "hardwired_blocks": 26,
+  "fallback_blocks": 102,
+  "reset_style": "synchronous_active_low",
+  "generate_status": "PASS",
+  "compile_status": "PASS",
+  "test_status": "DEFERRED_TO_VCS",
+  "emit_status": "PASS"
+}

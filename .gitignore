@@ -25,6 +25,10 @@ chisel_vq_codebook/target/
 chisel_vq_codebook/project/target/
 chisel_vq_codebook/build/
 chisel_vq_codebook/generated/rtl/verification/
+chisel_hierarchical_vq/target/
+chisel_hierarchical_vq/project/target/
+chisel_hierarchical_vq/build/
+chisel_hierarchical_vq/generated/rtl/verification/
 synth_yosys/
 obj_dir/
 /work/

@@ -240,7 +240,64 @@ The system summary keeps separate gates for rate/output error, perplexity,
 codebook mapping, and integrated VQ-tile area break-even. An overall positive
 claim requires every applicable gate to pass.
 
-## 11. Legacy Exact-Reuse Flow
+## 11. Task-Aware Hierarchical VQ V2
+
+The V2 contract and result interpretation are in:
+
+- `docs/HIERARCHICAL_VQ_V2_CONTRACT.md`
+- `docs/HIERARCHICAL_VQ_V2_RESULTS.md`
+
+Generate the Python fixed-model RTL from a trained hierarchy:
+
+```bash
+python scripts/generate_hierarchical_vq_rtl.py --help
+```
+
+Generate and compile the Chisel/CIRCT project:
+
+```bash
+python scripts/run_chisel_hierarchical_vq_flow.py \
+  --repo-root . \
+  --artifact /path/to/hierarchical-artifact.npz \
+  --weight-artifact /path/to/ternary-blocks.npz \
+  --rows 16 \
+  --groups 8 \
+  --run
+
+cd chisel_hierarchical_vq
+sbt -batch compile
+sbt -batch "Test / compile"
+sbt -batch "runMain bitnethvq.EmitAll"
+```
+
+Reconstruct checked-in VCS and Design Compiler tables from downloaded EDA
+archives:
+
+```powershell
+python scripts\collect_hierarchical_vq_vcs.py `
+  --manifest results\hierarchical_vq_v2\vcs_run_manifest.json `
+  --archive-root E:\path\to\results `
+  --output results\hierarchical_vq_v2\rtl_validation.csv
+
+python scripts\collect_hierarchical_vq_dc.py `
+  --manifest results\hierarchical_vq_v2\dc_run_manifest.json `
+  --archive-root E:\path\to\results `
+  --output results\hierarchical_vq_v2\dc_synthesis_sweep.csv `
+  --comparisons results\hierarchical_vq_v2\dc_synthesis_comparisons.csv
+```
+
+Run the independent artifact/equivalence and RTL-quality review:
+
+```bash
+python scripts/audit_hierarchical_vq_v2.py
+```
+
+The trained `.npz` payloads, model tensors, private libraries, and complete EDA
+archives are intentionally external. Checked-in manifests preserve run IDs,
+design variants, reset contracts, clock constraints, and expected validation
+counts.
+
+## 12. Legacy Exact-Reuse Flow
 
 The earlier exact COPY/NEG and whole-matrix Signed-CSE flow remains
 reproducible with:
@@ -256,7 +313,7 @@ python scripts/run_eda_sweep.py --repo-root . ...
 See `docs/FINAL_ANALYSIS.md` and `docs/SYNTHESIS_ANALYSIS.md` for that
 experiment's scope and conclusions.
 
-## 12. Local Regression
+## 13. Local Regression
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py"
