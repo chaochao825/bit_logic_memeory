@@ -77,6 +77,29 @@ It is much better than weight-MSE VQ, but still far from the `1e-3` output
 NMSE gate. The no-escape version reaches `0.917934 bpw` with output NMSE
 `0.047732`.
 
+## Streaming Hybrid State V0
+
+The `exp/streaming-hybrid-state-v0` branch also contains a separate causal
+video-state probe. It compares simple/Fourier predictors, raw and residual
+multi-bit PQ, threshold/tree/MLP/DLGN controllers, and their open-loop
+combination on the same 30-clip frozen-hidden corpus.
+
+Its scientific result is intentionally split:
+
+| Component | Result |
+|---|---|
+| Fourier predictor versus EMA | Negative |
+| Residual VQ | Mixed |
+| Hardened DLGN controller | Negative |
+| Combined bounded-state representation | Mixed |
+| Conditional visual compute | Negative |
+| End-to-end Video-LLM quality | Unvalidated |
+
+The strongest observation is that raw PQ4 reaches cosine `0.9835/0.9887`,
+well above scalar INT4 at `0.9038/0.9368`. No learned policy reduces the true
+encoder-required rate below 30%, because both innovation and refresh need the
+current hidden state.
+
 ## Hardware Result
 
 For the real layer-0 `q_proj`, `d=16, K=64` codebook, the width-aware
@@ -128,6 +151,9 @@ does expose runtime 2-bit ternary coefficients by design.
 - [Chisel implementation](chisel_vq_codebook/README.md)
 - [Chisel hierarchical VQ implementation](chisel_hierarchical_vq/README.md)
 - [One-page V2 summary](HIERARCHICAL_VQ_V2_SUMMARY.md)
+- [Streaming hybrid-state analysis](docs/STREAMING_HYBRID_STATE_V0_ANALYSIS.md)
+- [Streaming related-work positioning](docs/STREAMING_HYBRID_STATE_RELATED_WORK.md)
+- [Streaming one-page summary](STREAMING_HYBRID_STATE_V0_SUMMARY.md)
 
 Machine-readable results are under [`results/`](results), codebook mappings
 under [`mapping/vq_codebook/`](mapping/vq_codebook), generated SystemVerilog
