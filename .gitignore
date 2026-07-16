@@ -16,6 +16,11 @@ venv/
 chisel_hardwire/target/
 chisel_hardwire/project/target/
 chisel_hardwire/generated/
+chisel_signed_cse/target/
+chisel_signed_cse/project/target/
+chisel_signed_cse/build/
+chisel_signed_cse/tools/
+chisel_signed_cse/generated/rtl/*.anno.json
 synth_yosys/
 obj_dir/
 /work/

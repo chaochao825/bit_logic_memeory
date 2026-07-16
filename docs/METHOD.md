@@ -1,107 +1,137 @@
-# 方法：Fixed-Model Hardwired Ternary Flow
+# Method
 
-## 1. 研究问题
+## 1. Fixed-Model Datapath
 
-给定固定 BitNet 层：
+The implementation targets a fixed ternary matrix:
 
 ```text
-W in {-1, 0, +1}^{M x N}
 y = W x
+W in {-1, 0, +1}^{M x N}
 ```
 
-目标不是继续压缩 runtime weight memory，而是把 `W` 编译进电路拓扑。设计模块没有权重读端口，不在运行时访问 SRAM/ROM，也不恢复一份权重矩阵后再计算。
+Weights are generator inputs, not runtime ports or memories.
 
-如果输入 checkpoint 是浮点/BF16，当前脚本使用：
+## 2. Compared Topologies
+
+### Direct
+
+Every nonzero weight emits one signed activation contribution. Zero weights
+emit no term. Each output row uses a balanced `ACCW`-bit adder tree.
+
+### Cost-Aware Exact COPYNEG
+
+Within each row tile, exact COPY/NEG candidates are scored with arithmetic,
+depth, distance, and fanout terms. A maximum-weight matching selects disjoint
+positive-gain pairs. Unmatched terms remain Direct.
+
+### Binary Signed CSE
+
+The search finds repeated `x_i + x_j` and `x_i - x_j` expressions over subsets
+of output rows. Each source weight term may be consumed once. Every uncovered
+term remains Direct, so the mapping is exact.
+
+## 3. Data Selection
+
+The analysis uses the real `BitNet-b1.58-2B-4T-bf16` checkpoint and the
+checkpoint's existing `round_mean_abs` ternarization rule.
+
+Entropy/null coverage:
+
+- layers 0, 10, 20, and 29;
+- `q_proj`, `k_proj`, `v_proj`, `o_proj`, `up_proj`, `down_proj`;
+- two deterministic representative 256x512 crops per tensor;
+- tile sizes 8, 16, 32, 64, and 128;
+- no crop is selected because it contains a pair.
+
+Hardware analysis:
+
+- 48 fixed 32x128 representative crops for Python structural analysis;
+- 12 fixed 16x64 crops for generated RTL;
+- tile 16 across all 12 crop/projection points for the main DC sweep;
+- a fixed tile-8 projection subset for the second synthesis point;
+- one real 1x2560 full-input-width q-projection probe for absolute scale.
+
+All result rows record source coordinates and a ternary weight hash.
+
+## 4. Arithmetic Contract
 
 ```text
-scale = mean(abs(W_fp))
-W = clip(round(W_fp / scale), -1, +1)
+XW = 8
+ACCW = 32
 ```
 
-已经是 `{-1,0,+1}` 的张量保持不变。所有发布结果均来自真实 BitNet BF16 权重，没有使用 synthetic fallback。
+- Flat ports are unsigned bit packs.
+- Each `XW` lane is interpreted as signed two's-complement.
+- Pre-add/sub nodes use `XW+1` bits.
+- Contributions are sign-extended to `ACCW`.
+- Row-tree operations wrap modulo `2^ACCW`.
 
-## 2. V0 Direct Hardwire
+The tested ranges do not approach 32-bit overflow, but wrap behavior remains
+explicit.
 
-dual-rail 语义为：
+## 5. Verification
+
+Python checks:
 
 ```text
-+1 -> pos=1, neg=0
- 0 -> pos=0, neg=0
--1 -> pos=0, neg=1
-w  = pos - neg
+W_reconstructed == W
+Direct(W, x) == COPYNEG(W, mapping, x)
+Direct(W, x) == SignedCSE(W, mapping, x)
 ```
 
-RTL 生成时进一步展开：
+Vectors include:
 
-- `+1`：activation 符号扩展后进入加法树。
-- `-1`：activation 符号扩展后做二补码取负，再进入加法树。
-- `0`：不生成 contribution term。
+- all zero;
+- maximum positive and negative int8;
+- alternating signs;
+- sparse activations;
+- deterministic random int8;
+- additional random int16 for Python-only checks.
 
-因此权重值只存在于生成后的连接和逻辑结构中。
+Generated SystemVerilog uses a self-checking testbench. The canonical Chisel
+case additionally runs ChiselSim and VCS.
 
-## 3. Exact K=2 Reuse
+## 6. Chisel Generator
 
-对每个 row tile `[r0:r1)` 和每个输入列 `j`，定义 column segment：
+`scripts/run_chisel_signed_cse_flow.py` creates
+`chisel_signed_cse/` with:
 
-```text
-c_j = W[r0:r1, j]
-```
+- elaboration-time weight and mapping constants;
+- Direct, COPYNEG, and Signed CSE `RawModule`s;
+- balanced adder trees and explicit width handling;
+- ChiselSim tests;
+- emitted SystemVerilog;
+- a standalone self-checking SystemVerilog testbench.
 
-只有以下两种**逐元素完全相等**关系允许复用：
+Production modules contain no clock, reset, memory, file I/O, `initial`,
+randomization, or test-only system task.
 
-```text
-COPY: c_j =  c_i
-NEG:  c_j = -c_i
-```
+## 7. Standard-Cell Synthesis
 
-匹配限制：
+The controlled comparison uses:
 
-- 只在同一个 row tile 内匹配。
-- 第一版 group size 固定为 `K=2`。
-- 每个 column segment 最多属于一个 pair。
-- 不看 activation、输出或训练数据，不做 approximate match，不做 residual。
-- 未匹配列回退到 V0 direct hardwire。
+- Synopsys Design Compiler;
+- SCC28 standard-cell library;
+- TT, 0.8 V, 25 C;
+- `compile_ultra`;
+- 5 ns virtual clock;
+- zero input/output delay;
+- no area cap;
+- exactly one selected design source in the synthesis file list.
 
-COPY/NEG 在 dual-rail 上都可由直连或换线表示；本实验直接融合计算：
+The top is combinational. The virtual clock constrains input-to-output paths
+without pretending that the design contains a clock port.
 
-```text
-COPY: W_i*x_i + W_j*x_j = W_i*(x_i + x_j)
-NEG:  W_i*x_i + W_j*x_j = W_i*(x_i - x_j)
-```
+DC vectorless power is reported as a low-effort estimate, not signoff power.
 
-## 4. 复用率
+## 8. Fault Model
 
-一个 pair 覆盖两个 column segments。对一层在固定 `tile_m` 下：
+The fault study injects one additive error into:
 
-```text
-matched_column_segments = 2 * total_pair_count
-total_column_segments   = matched_column_segments + unmatched_column_segments
-reuse_ratio             = matched_column_segments / total_column_segments
-```
+- a COPYNEG activation pre-adder;
+- a Signed CSE shared expression;
+- an ordinary non-shared term;
+- a row adder-tree node.
 
-若每个 tile 都有 `N` 列，则分母等价于 `ceil(M/tile_m) * N`。
-
-这个指标回答“多少列段可归入 exact pair”，但不直接等于门数减少：
-
-- 短 tile 的三值向量更容易偶然相同或相反，因此复用率通常更高。
-- 全零 segment 也可能被统计为 matched，但复用它不会减少非零计算项。
-- 每个 pair 引入一个 activation preadder/subtractor，可能抵消 base term 的减少。
-- routing、fanout、adder width 和综合器布尔优化都未包含在 `reuse_ratio` 中。
-
-因此同时报告 structural term proxy：
-
-```text
-term_reduction = 1 - (fused_base_terms + unmatched_terms) / direct_nonzero_terms
-```
-
-它仍不是 PPA，只比单纯复用率更接近 RTL 计算结构。
-
-## 5. 验证链路
-
-1. 审计三值化结果和每层 SHA/统计。
-2. 对 `tile_m = 8,16,32,64,128` 生成 exact mapping。
-3. 验证 `W_recon == W`。
-4. 对随机 int8/int16 和边界向量验证 `W@x == pair_fused(W,x)`。
-5. 生成 fixed-width flat-port SystemVerilog 与 Chisel 工程。
-6. 执行静态可综合子集检查、Verilator lint/testbench、Yosys 和 DC 综合。
-7. 由独立 review 检查权重一致性、RTL 规范和 claim 边界。
+It reports exact output-domain amplification and normalized output error over
+deterministic real-weight activation tests.

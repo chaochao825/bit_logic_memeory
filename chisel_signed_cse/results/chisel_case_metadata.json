@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-07-16 18:22:17",
+  "model_id": "BitNet-b1.58-2B-4T-bf16",
+  "tensor_key": "model.layers.0.self_attn.q_proj.weight",
+  "ternary_rule": "round_mean_abs",
+  "case_index": 0,
+  "case_id": "layer0_q_proj_crop00_r2062_c1042_r2062_2078_c1042_1106",
+  "artifact_stem": "c00_l0_q_t16_h9eb2bc08",
+  "shape": [
+    16,
+    64
+  ],
+  "source_rows": [
+    2062,
+    2078
+  ],
+  "source_cols": [
+    1042,
+    1106
+  ],
+  "weight_sha256_16": "9eb2bc082043dd08",
+  "tile_m": 16,
+  "x_width": 8,
+  "acc_width": 32,
+  "pair_mapping_sha256_16": "a68a168a9fbc6f5f",
+  "cse_mapping_sha256_16": "0e026d80ec19b8d1",
+  "copyneg_expression_count": 0,
+  "signed_cse_expression_count": 87,
+  "test_vector_count": 37,
+  "chisel_version": "7.11.0",
+  "scala_version": "2.13.18",
+  "verilator_wrapper": "chisel_signed_cse/tools/verilator",
+  "expected_modules": [
+    "ChiselDirect_c00_l0_q_t16_h9eb2bc08",
+    "ChiselCopyNeg_c00_l0_q_t16_h9eb2bc08",
+    "ChiselSignedCSE_c00_l0_q_t16_h9eb2bc08"
+  ],
+  "emitted_rtl_files": [
+    "chisel_signed_cse/generated/rtl/ChiselCopyNeg_c00_l0_q_t16_h9eb2bc08.sv",
+    "chisel_signed_cse/generated/rtl/ChiselDirect_c00_l0_q_t16_h9eb2bc08.sv",
+    "chisel_signed_cse/generated/rtl/ChiselSignedCSE_c00_l0_q_t16_h9eb2bc08.sv"
+  ],
+  "emitted_rtl_filelist": "chisel_signed_cse/generated/rtl/filelist.f"
+}

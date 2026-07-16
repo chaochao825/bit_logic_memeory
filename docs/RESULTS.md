@@ -1,104 +1,140 @@
-# 当前方法与结果
+# Current Results
 
-## 1. 实验范围
+## 1. Evidence Scope
 
-- 模型：BitNet b1.58 BF16 checkpoint 的第 0 层。
-- 矩阵：`q_proj`, `k_proj`, `v_proj`, `o_proj`, `up_proj`, `down_proj`。
-- 三值化：`round_mean_abs`，所有层只包含 `{-1,0,+1}`。
-- exact reuse sweep：`tile_m = 8,16,32,64,128`，K=2，不近似、无 residual。
-- 发布 RTL crop：`q_proj`, `M=16`, `N=64`, `XW=8`, `ACCW=32`。
-- crop 是为了同时包含 1 个 COPY 和 1 个 NEG pair 的功能/综合测试样本，不是随机代表性样本。
+The published experiment uses real `BitNet-b1.58-2B-4T-bf16` tensors from
+layers 0, 10, 20, and 29 across:
 
-## 2. 历史 Shared-Decoder 结论
+- `q_proj`
+- `k_proj`
+- `v_proj`
+- `o_proj`
+- `up_proj`
+- `down_proj`
 
-早期实验比较 raw 1.58 bpp、address-only ROM、dictionary+residual、Route A differentiable decoder 和 Route B classical decoder。
+The entropy and shuffle-null study covers 48 deterministic representative
+`256x512` crops. Exact COPYNEG and Signed CSE analysis uses 48 deterministic
+`32x128` crops. Generated RTL uses 12 fixed `16x64` crops at tile 8 and tile
+16. No crop is selected because it contains a reuse opportunity.
 
-| 方法 | mean total_bpp | median total_bpp | aggregate `<1.58` |
-|---|---:|---:|---:|
-| raw storage | 1.5800 | 1.5800 | baseline |
-| address-only logic ROM | 6.4482 | 6.2417 | 0 |
-| dictionary + residual | 3.6225 | 2.6918 | 0 |
-| Route A differentiable logic | 6.8241 | 6.7760 | 0 |
-| Route B classical logic | 3.8625 | 2.9512 | 0 |
+## 2. Functional Validation
 
-结论为 **Negative**。少量 per-block 项低于 1.58 bpp 不构成 aggregate compression 成功；Route A 也只是 soft relaxation，不能当作 hardened gate net。
+| Check | Result |
+|---|---:|
+| Generated RTL design points | 24/24 PASS |
+| Direct/COPYNEG/Signed CSE Python comparisons | 1,776/1,776 PASS |
+| Signed CSE reconstruction and matvec tests | 8,640/8,640 PASS |
+| Chisel flow stages | 9/9 PASS |
+| Chisel-emitted RTL under VCS | 1,776 comparisons, zero errors |
+| Numerical fault-injection checks | 3,756/3,756 PASS |
+| Audited Design Compiler rows | 54/54 PASS |
+| Final canonical mapping hashes | 336/336 consistent |
 
-## 3. 功能验证
+The mapping search uses only ternary weight equality and signed weight
+patterns. It does not consume activation values, expected outputs, or test
+answers.
 
-| 检查 | 结果 |
-|---|---|
-| 6 层权重三值集合 | PASS |
-| 30 个 layer/tile mapping 的 `W_recon == W` | PASS |
-| Python direct / reconstructed / pair-fused | PASS |
-| 发布 crop 权重哈希 | `8619235c7c3f4fcad2f927f20804fa6f9687dbcd8a0823feb66417c342004278` |
-| 发布 crop hardwire equivalence | 110/110 PASS |
-| Verilator strict lint | PASS |
-| 当时的 Verilator simulation | PARTIAL，4.036 不支持脚本使用的 `--binary` |
+## 3. Exact COPYNEG Reuse
 
-## 4. Exact Reuse 结果
+For a row tile, two column segments are reusable only when they are exactly
+equal or exact negatives. The raw segment ratio and useful arithmetic ratio
+are intentionally reported separately.
 
-每层的最高复用率都出现在 `tile_m=8`：
+| tile_m | mean raw segment reuse | mean nonzero-weighted reuse |
+|---:|---:|---:|
+| 8 | 26.9669% | 9.7594% |
+| 16 | 5.0217% | 0.3547% |
+| 32 | 3.9256% | 0.0491% |
+| 64 | 3.7374% | 0.0028% |
+| 128 | 3.7150% | 0.0000% |
 
-| layer | COPY pairs | NEG pairs | reuse ratio |
-|---|---:|---:|---:|
-| q_proj | 221,291 | 53,418 | 67.07% |
-| k_proj | 53,451 | 13,988 | 65.86% |
-| v_proj | 48,894 | 14,756 | 62.16% |
-| o_proj | 170,598 | 58,379 | 55.90% |
-| up_proj | 474,396 | 194,979 | 60.53% |
-| down_proj | 663,935 | 188,910 | 77.12% |
+Raw long-tile reuse is dominated by all-zero segment collisions. Such pairs
+are mathematically legal but do not remove any nonzero hardwired term.
 
-这说明短 segment 存在大量 exact copy/negate 机会，但机会对 tile 长度非常敏感。例如 q_proj 的复用率从 tile 8 的 `67.07%` 降到 tile 16 的 `14.70%`，tile 64 仅约 `0.09%`，tile 128 为 `0`。
+Against the strict `per_row_trit_shuffle` null at tile 8:
 
-结构 term proxy 的最佳值同样位于 tile 8：q/k/v/o/up/down 分别约为 `28.76% / 29.44% / 29.02% / 22.33% / 29.28% / 37.56%`。这仍未计入 pair preadd/sub、位宽、routing 和 fanout。
+- median useful-reuse Z-score is `0.9704`;
+- 18/48 crops exceed `Z=2`;
+- 8/48 crops are below `Z=-2`.
 
-## 5. 发布 Crop 的 RTL 结构
+The aggregate evidence therefore does not support a broad learned exact
+column-segment codebook. Exact COPYNEG is a local, short-tile opportunity.
 
-| metric | direct | pair-fused |
-|---|---:|---:|
-| nonzero hardwired terms | 592 | 575 |
-| generated tree adders | 576 | 559 |
-| explicit negative terms | 311 | 303 |
-| activation preadd/sub | 0 | 2 |
+## 4. Signed CSE Structure
 
-pair-fusion 在 RTL 结构上减少 17 个非零项，但新增 2 个 9-bit activation 加/减器。综合结果说明这项交换目前没有稳定获益。
+Binary Signed CSE shares exact `x_i + x_j` or `x_i - x_j` expressions only
+across output rows whose two source weights support that expression.
 
-## 6. Yosys/ABC
+| tile_m | mean selected expressions | mean fanout | mean FA-equivalent reduction |
+|---:|---:|---:|---:|
+| 8 | 291.96 | 3.161 | 37.84% |
+| 16 | 299.29 | 3.298 | 40.58% |
+| 32 | 271.44 | 3.777 | 42.61% |
 
-Yosys 没有使用真实 PDK Liberty；`transistor proxy` 与最长拓扑路径层数只用于相对比较。
+This is a structural gate-count proxy, not synthesis PPA. Exact COPYNEG has a
+much smaller proxy reduction: 2.24% at tile 8, 0.047% at tile 16, and zero at
+tile 32.
 
-| implementation | post cells | transistor proxy | LTP levels |
-|---|---:|---:|---:|
-| Python SV direct | 23,150 | 170,618 | 26 |
-| Python SV pair | 23,913 | 169,168 | 28 |
-| Chisel direct | 33,553 | 235,158 | 106 |
-| Chisel pair | 33,536 | 234,690 | 105 |
+## 5. Standard-Cell Synthesis
 
-- Python SV pair：cells `+3.30%`，transistor proxy `-0.85%`，路径 `+2` levels。
-- Chisel pair：cells `-0.05%`，transistor proxy `-0.20%`，路径 `-1` level。
-- 两种前端都只显示微小且不一致的变化，不能形成 PPA positive claim。
+The controlled comparison uses Synopsys Design Compiler, SCC28 TT 0.8 V /
+25 C, `compile_ultra`, a 5 ns virtual clock, zero I/O delay, and no area cap.
+Positive delta means improvement relative to Direct.
 
-Yosys 自动执行了常量/无用位消除、位宽收缩、tree balancing、word-level arithmetic techmap 和 ABC Boolean cone 优化；它没有自动发现新的高层 COPY/NEG pair，pair sharing 来自生成 RTL。
+| tile | method | cases | area delta | cell delta | delay delta | power delta |
+|---:|---|---:|---:|---:|---:|---:|
+| 8 | COPYNEG | 6 | +0.87% | +4.68% | +4.20% | -0.06% |
+| 8 | Signed CSE | 6 | -5.56% | -6.04% | +11.97% | -11.45% |
+| 16 | COPYNEG | 12 | -0.04% | -0.12% | -0.11% | -0.02% |
+| 16 | Signed CSE | 12 | -3.60% | -3.36% | +9.83% | -11.36% |
 
-## 7. Design Compiler
+Signed CSE improves delay in 15/18 synthesized case/tile points, but improves
+area in only 1/18 and improves vectorless power in 0/18. The current exact
+sharing heuristic therefore trades more mapped logic and estimated power for
+a shallower arithmetic implementation.
 
-DC 在 EDA 169 flow 中成功 elaborate 和映射两个组合设计，但 3 ns virtual-clock 约束下均未通过 timing constraints。
+The real full-input-width `1x2560` Direct q_proj row maps to `22,794`
+combinational cells, `29,892.744` library area units, a `1.704 ns` critical
+path, and `7.120 mW` vectorless power. Linear replication to all 2,560 output
+rows estimates `58,352,640` cells and `76,525,425.498` library area units.
+This is an order-of-magnitude logic estimate, not a synthesized or routed full
+layer.
 
-| implementation | cell area | cells | setup WNS | data arrival |
-|---|---:|---:|---:|---:|
-| direct | 26,772.606 | 48,339 | -1.80 ns | 3.45 ns |
-| pair-fused | 27,378.162 | 50,774 | -1.77 ns | 3.42 ns |
+All 54 rows pass the report-health gate:
 
-pair-fused 的 area `+2.26%`、cell count `+5.04%`；WNS 仅改善 `0.03 ns`，且两者都未收敛。当前 crop 的 library-mapped 结论因此是 **pair-fusion area Negative，timing Inconclusive/Mixed**。
+- zero DC errors or fatal markers;
+- zero black boxes or sequential cells;
+- zero timing or constraint violations at 5 ns;
+- expected unused inputs only for complete all-zero weight columns;
+- expected constant outputs only for explicit all-zero weight rows;
+- one `VO-4` case accepted only after confirming a pure wire feed-through
+  assignment and no `tran` primitive.
 
-## 8. 总结
+See [SYNTHESIS_ANALYSIS.md](SYNTHESIS_ANALYSIS.md) for absolute mapped values,
+the full-input-width row probe, and the bounded full-layer estimate.
+
+## 6. Fault Amplification
+
+The maximum measured shared-node amplification is `A_g=11`, and the mean
+Signed CSE shared-node amplification is `3.27365`. The maximum normalized
+shared-node output error in the tested unit-error model is `3.787662e-6`.
+
+Sharing therefore creates bounded common-mode fault domains even when
+bit-exact functionality is preserved.
+
+## 7. Verdict
 
 ```text
-Functional validation:        PASS
-Structural reuse opportunity: Positive, strongly tile-sensitive
-Gate proxy benefit:           Positive on short tiles, not PPA
-RTL synthesizability:         PASS for lint/Yosys/DC elaboration and mapping
-Current crop PPA direction:   Negative/Mixed
+Functional validation:          PASS
+Exact segment reuse:            Mixed; useful mainly at tile 8
+Signed CSE structural proxy:    Positive
+Mapped area benefit:            Negative on average
+Mapped vectorless power:        Negative on average
+Mapped combinational delay:     Positive in most sampled points
+Synthesizability/report health: PASS
+Physical PPA claim:             Not made
 ```
 
-下一步应先做多 crop、固定约束、同一库的 synthesis sweep，并让 pair selection 显式考虑 segment nnz、preadder 成本、列距离和 fanout。只有跨代表性样本获得稳定 library-mapped 改善后，才值得扩展 K=4 或进入 physical design。
+The next experiment should make expression selection library-cost-aware and
+fanout-aware, then test whether delay benefit can be retained without the
+current area and power penalty.

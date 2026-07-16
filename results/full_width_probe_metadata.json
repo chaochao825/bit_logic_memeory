@@ -1,0 +1,27 @@
+{
+  "model_id": "BitNet-b1.58-2B-4T-bf16",
+  "tensor_key": "model.layers.0.self_attn.q_proj.weight",
+  "tensor_shape": [
+    2560,
+    2560
+  ],
+  "ternary_rule": "round_mean_abs",
+  "source_rows": [
+    2062,
+    2063
+  ],
+  "source_cols": [
+    0,
+    2560
+  ],
+  "shape": [
+    1,
+    2560
+  ],
+  "weight_sha256_16": "aeb11495db5992f1",
+  "direct_nonzero_terms": 1625,
+  "zero_input_lane_count": 935,
+  "test_vector_count": 9,
+  "equivalence_pass": true,
+  "claim_boundary": "This is a full-input-width row probe, not a full-layer synthesis"
+}

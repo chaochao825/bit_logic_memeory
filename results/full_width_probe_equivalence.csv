@@ -1,0 +1,10 @@
+vector,pass,max_abs_output
+all_zero,True,0
+all_max_positive,True,2413
+all_max_negative,True,2432
+alternating_signs,True,118
+sparse_activation,True,104
+random_int8_0,True,1242
+random_int8_1,True,7568
+random_int8_2,True,681
+random_int8_3,True,3904

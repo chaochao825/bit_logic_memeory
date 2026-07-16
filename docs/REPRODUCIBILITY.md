@@ -1,113 +1,184 @@
-# 复现实验
+# Reproducibility
 
-## 1. 依赖
+## 1. Python Environment
 
-- Python 3.10+
-- 当前 hardwire flow：`pip install -r requirements.txt`
-- 历史 shared-decoder 全功能复现：`pip install -r requirements-legacy.txt`
-- 可选：Verilator、sbt/Scala/Chisel、Yosys
-- 外部 BitNet checkpoint；模型权重不包含在仓库中
-
-原实验在远程 conda 环境中执行。公开仓库不固化服务器账号或绝对路径；请设置自己的环境和两个模型搜索根目录：
-
-```text
-/path/to/bitnet
-/path/to/BitBitforward
-```
-
-其他机器请替换为自己的路径并显式传入 `--model-roots`。
-
-## 2. V0/V1 扫描与 Python 验证
+Use Python 3.10+ with:
 
 ```bash
-conda activate /path/to/bitnet-env
+pip install -r requirements.txt
+```
 
-REPO="$PWD"
-OUT="$REPO/work/dlg_cim"
+The real checkpoint must be available locally. Example:
 
-python "$REPO/scripts/run_minimal_pair_fusion.py" \
-  --root "$OUT" \
-  --model-roots \
-    /path/to/bitnet \
-    /path/to/BitBitforward \
+```bash
+MODEL_ROOTS=(
+  /path/to/bitnet
+  /path/to/BitBitforward
+)
+```
+
+## 2. Entropy And Shuffle Nulls
+
+```bash
+python scripts/run_entropy_reuse_analysis.py \
+  --repo-root . \
+  --model-roots "${MODEL_ROOTS[@]}" \
+  --layer-indices 0 10 20 29 \
+  --projections q_proj k_proj v_proj o_proj up_proj down_proj \
   --tile-m-list 8 16 32 64 128 \
+  --crop-count 2 \
+  --crop-rows 256 \
+  --crop-cols 512 \
+  --shuffle-repeats 8 \
+  --seed 20260716
+```
+
+## 3. Cost-Aware COPYNEG And Signed CSE
+
+```bash
+python scripts/run_signed_cse.py \
+  --repo-root . \
+  --crop-manifest results/representative_crops.csv \
+  --model-roots "${MODEL_ROOTS[@]}" \
+  --layer-indices 0 10 20 29 \
+  --projections q_proj k_proj v_proj o_proj up_proj down_proj \
+  --tile-m-list 8 16 32 \
+  --hardware-rows 32 \
+  --hardware-cols 128 \
   --x-width 8 \
   --acc-width 32 \
-  --rtl-m 32 \
-  --rtl-n 64 \
-  --rtl-tile-m 16
+  --max-fanout 16 \
+  --max-column-distance 64 \
+  --min-cse-usage 2 \
+  --seed 20260716
 ```
 
-脚本会生成权重统计、全层 mapping、equivalence CSV、gate proxy、RTL 和报告。若真实权重加载失败，脚本会降级到 deterministic synthetic 数据；发布结果中 `fallback_used=False`，复现时也必须检查该字段。
-
-## 3. 固化 SystemVerilog
+## 4. Unified RTL
 
 ```bash
-python "$REPO/scripts/run_hardwired_rtl_flow.py" \
-  --root "$OUT" \
-  --model-roots \
-    /path/to/bitnet \
-    /path/to/BitBitforward \
-  --layer q_proj \
-  --tile-m 16 \
-  --n-limit 64 \
+python scripts/generate_signed_cse_rtl.py \
+  --repo-root . \
+  --model-roots "${MODEL_ROOTS[@]}" \
+  --layer-crop 0:crop00 20:crop01 \
+  --tile-m-list 8 16 \
+  --hardware-rows 16 \
+  --hardware-cols 64 \
   --x-width 8 \
   --acc-width 32
 ```
 
-核对输出 mapping、metadata、direct RTL 三者的 `weight_sha256`。发布 crop 的期望哈希是：
+The generated manifest is `results/rtl_design_manifest.csv`.
 
-```text
-8619235c7c3f4fcad2f927f20804fa6f9687dbcd8a0823feb66417c342004278
-```
+## 5. Chisel
 
-## 4. Chisel 与基础 Testbench
+Required:
+
+- Java 11+;
+- sbt 1.9.9;
+- Chisel 7.11.0 / Scala 2.13.18;
+- Verilator 5.x for ChiselSim.
 
 ```bash
-python "$REPO/scripts/run_chisel_hardwire_flow.py" \
-  --root "$OUT" \
-  --model-roots \
-    /path/to/bitnet \
-    /path/to/BitBitforward \
-  --layer q_proj \
+python scripts/run_chisel_signed_cse_flow.py \
+  --repo-root . \
+  --model-roots "${MODEL_ROOTS[@]}" \
+  --case-index 0 \
   --tile-m 16 \
-  --n-limit 64 \
-  --x-width 8 \
-  --acc-width 32 \
   --run-sbt
 ```
 
-该脚本生成完整 sbt 工程、Scala-time 固定权重、direct/pair modules 和 ChiselSim tests。权重是 elaboration-time 常量，不应形成 runtime weight ROM/SRAM 接口。
-
-仓库同时保留生成的 SystemVerilog 自检 testbench。Verilator 5 可按本机安装方式编译；旧版本缺少 `--binary` 时应明确记录为 PARTIAL，而不是把 lint PASS 当作 simulation PASS。
-
-## 5. Yosys
+Equivalent direct project commands:
 
 ```bash
-python "$REPO/scripts/run_yosys_hardwire_synth.py" \
-  --root "$OUT" \
-  --yosys "$(command -v yosys)" \
-  --mappers cmos_balanced \
-  --timeout 360
+cd chisel_signed_cse
+sbt -batch test
+sbt -batch "runMain bitnet.EmitAll"
 ```
 
-默认分析已知 q_proj crop。其他生成文件可用重复的参数显式传入：
+## 6. Fault Amplification
 
 ```bash
---design NAME,FAMILY,direct,TOP_DIRECT,rtl_hardwire/direct.sv \
---design NAME_PAIR,FAMILY,pair_fused,TOP_PAIR,rtl_hardwire/pair.sv
+python scripts/run_fault_amplification.py \
+  --repo-root . \
+  --model-roots "${MODEL_ROOTS[@]}" \
+  --tile-m-list 8 16 32
 ```
 
-同一 direct/pair crop 应使用相同且唯一的 `FAMILY`，以便计算成对 delta；`--no-include-chisel` 可关闭 Chisel 设计发现。
+## 7. Full-Width Probe
 
-没有 Liberty/SDC 时，只能将 cell count、`stat -tech cmos` transistor estimate 和 longest topological path 作为相对 proxy。不要把这些字段写成硅后面积、功耗或真实时延。
+```bash
+python scripts/generate_full_width_probe.py \
+  --repo-root . \
+  --model-roots "${MODEL_ROOTS[@]}" \
+  --projection q_proj \
+  --row-count 1
+```
 
-## 6. Design Compiler
+## 8. EDA Sweep
 
-DC 数据来自私有 EDA wrapper，仓库只发布精简结果，不发布服务器认证、库路径和环境配置。复跑时必须保证：
+The public repository contains the sweep driver, not the private standard-cell
+library or server credentials. Point `--eda-root` to a configured copy of the
+EDA wrapper and provide the remote upload directory through an environment
+variable.
 
-- 每次连接后先初始化 EDA 环境。
-- synthesis flist 只包含当前设计 RTL。
-- Tcl `TOP_MODULE` 与被综合模块名一致。
-- direct/pair 使用同一库、同一约束和同一报告解析规则。
-- 归档原始报告后再比较，任何 timing violation 都保留在结论中。
+```powershell
+$env:BIT_LOGIC_EDA_REMOTE_RTL_DIR = "/path/to/EDA_flow/rtl/src/bit_logic_memory"
+
+python scripts\run_eda_sweep.py `
+  --repo-root . `
+  --eda-root E:\path\to\eda_flow `
+  --profile 169 `
+  --case-indices 0 1 2 3 4 5 6 7 8 9 10 11 `
+  --tile-m-list 16
+```
+
+Reclassify archived runs after updating report parsing:
+
+```powershell
+python scripts\run_eda_sweep.py `
+  --repo-root . `
+  --eda-root E:\path\to\eda_flow `
+  --profile 169 `
+  --case-indices 0 1 2 3 4 5 6 7 8 9 10 11 `
+  --tile-m-list 16 `
+  --reparse-only
+```
+
+Run the full-input-width row probe after uploading its generated source:
+
+```powershell
+python scripts\run_eda_sweep.py `
+  --repo-root . `
+  --eda-root E:\path\to\eda_flow `
+  --profile 169 `
+  --manifest results\full_width_probe_manifest.csv `
+  --case-indices 100 `
+  --tile-m-list 1 `
+  --methods direct `
+  --output results\full_width_synthesis.csv `
+  --skip-upload
+```
+
+Summarize:
+
+```bash
+python scripts/summarize_synthesis.py --repo-root .
+```
+
+## 9. Artifact Integrity
+
+```bash
+python scripts/verify_mapping_artifacts.py
+```
+
+Use `--repair` only when migrating an older result set whose embedded hash was
+computed before final case identity metadata was added.
+
+## 10. Local Tests
+
+```bash
+python -m unittest discover -s tests -p "test_*.py"
+```
+
+Every randomized operation uses a recorded deterministic seed. Result files
+record tensor coordinates, hashes, tool settings, and fallback status.

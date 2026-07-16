@@ -1,0 +1,10 @@
+step,status,details
+weight_and_python_equivalence,PASS,weight=9eb2bc082043dd08; vectors=37; pair_expr=0; cse_expr=87
+tracked_copyneg_mapping_match,PASS,mapping/rtl/c00_l0_q_t16_h9eb2bc08_copyneg_mapping.json
+tracked_signed_cse_mapping_match,PASS,mapping/rtl/c00_l0_q_t16_h9eb2bc08_signed_cse_mapping.json
+generate_chisel_project,PASS,chisel_signed_cse
+generate_standalone_systemverilog_tb,PASS,chisel_signed_cse/generated/sim/tb_ChiselUnified_c00_l0_q_t16_h9eb2bc08.sv
+sbt_compile,PASS,exit=0; command=sbt -batch compile; sbt=1.9.9; scala=2.13.18; chisel=7.11.0; raw_log=local-only (*.log ignored)
+sbt_test,PASS,exit=0; command=sbt -batch test; sbt=1.9.9; scala=2.13.18; chisel=7.11.0; raw_log=local-only (*.log ignored)
+sbt_emit,PASS,"exit=0; command=sbt -batch ""runMain bitnet.EmitAll""; sbt=1.9.9; scala=2.13.18; chisel=7.11.0; raw_log=local-only (*.log ignored)"
+emitted_rtl_static_scan,PASS,3 RTL files; no banned production constructs; complete filelist=chisel_signed_cse/generated/rtl/filelist.f

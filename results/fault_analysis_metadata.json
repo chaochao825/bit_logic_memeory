@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-07-16 18:16:09",
+  "selection_rule": [
+    "0:crop00",
+    "20:crop01"
+  ],
+  "case_count": 12,
+  "tile_m_list": [
+    8,
+    16,
+    32
+  ],
+  "fault_model": "single_node_additive_error",
+  "fault_magnitude_lsb": 1,
+  "analysis_row_count": 288,
+  "validation_row_count": 3756,
+  "validation_pass": true,
+  "max_shared_A_g": 11.0,
+  "mean_signed_cse_A_g_across_case_tile_rows": 3.2736501347931237,
+  "max_shared_R_out": 3.787662416499958e-06
+}

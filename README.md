@@ -1,68 +1,130 @@
-# Bit Logic Memory: Fixed-Model Hardwired Ternary BitNet
+# Bit Logic Memory
 
-本仓库验证一种 fixed-model BitNet 实现：不把三值权重作为运行时 SRAM/ROM 对象读取，而是在生成硬件时把固定权重编译成加、减、跳过和直连关系。
+This repository evaluates a fixed-model implementation of ternary BitNet
+weights. A weight matrix is compiled into combinational arithmetic topology
+instead of being exposed as a runtime SRAM, ROM, register file, or weight port.
 
 ```text
-W = +1  ->  acc += x
-W = -1  ->  acc -= x
-W =  0  ->  no contribution
+W = +1  -> add the activation
+W = -1  -> subtract the activation
+W =  0  -> emit no contribution
 ```
 
-当前包含两个精确实现：
+The current flow uses real `BitNet-b1.58-2B-4T-bf16` checkpoint tensors and
+compares three exact implementations:
 
-- **V0 Direct hardwire**：每个非零权重直接展开为加/减项，零权重不生成项。
-- **V1 Exact K=2 pair fusion**：在 row tile 内寻找完全相同或完全相反的 column segment，先计算 `x_i + x_j` 或 `x_i - x_j`，再复用一个 base segment。
+1. **Direct hardwire**
+   Every nonzero ternary coefficient becomes a signed activation term.
+2. **Exact COPYNEG fusion**
+   Equal or negated column segments inside a row tile share one base segment
+   after an `x_i + x_j` or `x_i - x_j` activation pre-operation.
+3. **Binary Signed CSE**
+   Repeated signed activation pairs are shared across only the output rows
+   where their two source weights match exactly.
 
-## 当前结论
+There is no approximation, residual, runtime weight memory, or hardened
+shared-decoder claim in this experiment.
 
-| 维度 | 结论 |
+## Current Verdict
+
+| Question | Result |
 |---|---|
-| 传统 shared-decoder 压缩 | **Negative**：没有 non-raw aggregate 配置低于 `1.58 bpp` |
-| V0/V1 Python bit-exact 验证 | **PASS** |
-| 固化 RTL 与原始权重一致性 | **PASS**，权重哈希一致，110/110 用例通过 |
-| RTL 规范/可综合子集检查 | **PASS**；当时服务器上的完整 RTL 仿真因 Verilator 版本较旧标为 PARTIAL |
-| 结构复用机会 | **Positive but tile-sensitive**；短 tile 复用率高，tile 增大后快速下降 |
-| 当前 16x64 crop 综合收益 | **Negative/Mixed**；pair-fusion 没有形成稳定面积或延迟优势 |
+| Ternary conversion is exactly `{-1,0,+1}` | PASS |
+| Python reconstruction and matvec equivalence | PASS |
+| Generated SystemVerilog equivalence | PASS, zero mismatch |
+| Chisel compile, ChiselSim, and RTL emission | PASS |
+| Chisel-emitted RTL under VCS | PASS, 1,776 comparisons |
+| Standard-cell elaboration and mapping | PASS for the audited sweep |
+| Broad exact COPYNEG opportunity | Negative beyond short row tiles |
+| Binary Signed CSE structural opportunity | Positive |
+| Mapped area/power benefit | Mixed to Negative so far |
+| Mapped combinational delay benefit | Often Positive, case-dependent |
 
-最重要的边界是：**功能验证通过不等于 PPA 获益**。Yosys 结果是 technology-light proxy；DC 虽完成库映射，但当前组合顶层约束未收敛，不能据此声称面积、功耗或时序已经改善。
+Functional validation does not imply physical PPA improvement. Reported DC
+power is vectorless low-effort estimation, and full-layer values are explicitly
+marked as first-order logic estimates rather than placed-and-routed results.
 
-## 仓库导航
+## When Reuse Is Legal
 
-- [方法与复用率定义](docs/METHOD.md)
-- [完整结果梳理](docs/RESULTS.md)
-- [复现实验](docs/REPRODUCIBILITY.md)
-- [Review gates](docs/REVIEW_GATES.md)
-- [Yosys 综合报告](docs/yosys_synthesis_analysis_report.md)
-- [Design Compiler 综合摘要](docs/dc_synthesis_summary.md)
-- [`scripts/`](scripts)：权重审计、pair mapping、RTL/Chisel 生成和 Yosys 分析脚本
-- [`rtl/`](rtl)：当前 q_proj 16x64 crop 的 direct / pair-fused 可综合 SystemVerilog
-- [`sim/`](sim)：自检 SystemVerilog testbench
-- [`mapping/`](mapping)：与发布 RTL 对应的 exact COPY/NEG mapping 和权重哈希
-- [`results/`](results)：功能、综合和历史 shared-decoder 结果
-- [`reviews/`](reviews)：独立权重一致性、RTL 和结果审计报告
+For row tile `[r0:r1)`, define:
 
-模型权重、完整全层 mapping、综合中间网表和私有 EDA 配置不进入 Git；这些内容体积大、可再生成，或包含环境相关信息。
+```text
+c_j = W[r0:r1, j]
+```
 
-## 快速复现
+An exact pair is reusable only when:
 
-在具有 BitNet 权重、PyTorch 和 `safetensors` 的环境中：
+```text
+COPY: c_j =  c_i
+NEG:  c_j = -c_i
+```
+
+Then:
+
+```text
+COPY: W_i*x_i + W_j*x_j = W_i*(x_i + x_j)
+NEG:  W_i*x_i + W_j*x_j = W_i*(x_i - x_j)
+```
+
+Each segment participates in at most one selected K=2 pair. The raw reuse
+ratio is:
+
+```text
+reuse_ratio = 2 * selected_pair_count / total_column_segments
+```
+
+This metric counts all-zero segment pairs, which are legal but remove no
+nonzero arithmetic. The more useful companion metric is:
+
+```text
+nonzero_weighted_reuse =
+    eliminated_nonzero_weight_terms / direct_nonzero_weight_terms
+```
+
+Across 48 fixed representative crops, mean raw reuse is `26.97%` at tile 8,
+while mean nonzero-weighted reuse is `9.76%`. At tile 16 the useful value falls
+to `0.355%`, and it is effectively zero by tile 64/128. Shuffle-null analysis
+therefore does not support a broad learned exact-segment codebook claim.
+
+## Evidence Map
+
+- [Current one-page summary](DLG_CIM_CURRENT_SUMMARY.md)
+- [Theory and reuse definitions](docs/THEORY.md)
+- [Method and experiment selection](docs/METHOD.md)
+- [Current results](docs/RESULTS.md)
+- [Final analysis and next experiment](docs/FINAL_ANALYSIS.md)
+- [Standard-cell synthesis analysis](docs/SYNTHESIS_ANALYSIS.md)
+- [Fault amplification analysis](docs/FAULT_ANALYSIS.md)
+- [RTL arithmetic and interface contract](docs/RTL_CONTRACT.md)
+- [Reproducibility commands](docs/REPRODUCIBILITY.md)
+- [Mandatory independent review gates](docs/REVIEW_GATES.md)
+- [Related work notes](docs/RELATED_WORK.md)
+- [Chisel implementation](chisel_signed_cse/README.md)
+
+Machine-readable artifacts are under [`results/`](results), generated mappings
+under [`mapping/`](mapping), SystemVerilog under [`rtl/`](rtl), and
+self-checking testbenches under [`sim/`](sim).
+
+## Quick Checks
 
 ```bash
-python scripts/run_minimal_pair_fusion.py \
-  --root "$PWD/work/dlg_cim" \
-  --model-roots /path/to/bitnet /path/to/BitBitforward
-
-python scripts/run_hardwired_rtl_flow.py \
-  --root "$PWD/work/dlg_cim" \
-  --model-roots /path/to/bitnet /path/to/BitBitforward
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
-Chisel 和 Yosys 的完整命令见 [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)。
+The full real-weight and EDA commands are documented in
+[docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md). Model checkpoints, private
+EDA libraries, credentials, build caches, logs, and archived netlists are not
+published.
 
-## 下一步
+## Historical Context
 
-优先进行 representative crop / 多 tile 的 library-mapped synthesis sweep，并将 pairing 目标从“匹配列数量最大”改为“预估门成本最小”。在证明 K=2 的真实综合收益前，不应直接扩展到 K=4 或宣称 full-layer PPA 改善。
+The earlier shared-decoder logic-memory experiment remains available under
+`results/legacy_shared_decoder/`. Its aggregate conclusion was Negative: no
+non-raw aggregate configuration achieved total storage below `1.58 bpp`.
+The current work therefore studies fixed-model arithmetic topology, not a
+renewed compression-below-1.58 claim.
 
 ## License
 
-仓库所有者尚未选择开源许可证；在加入正式 `LICENSE` 前，不应假定代码或结果已获得再分发授权。
+No open-source license has been selected yet. Do not assume redistribution
+rights beyond what the repository owner explicitly grants.

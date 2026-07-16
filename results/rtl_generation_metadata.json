@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-07-16 17:43:32",
+  "selection_rule": [
+    "0:crop00",
+    "20:crop01"
+  ],
+  "projection_count": 6,
+  "crop_count": 12,
+  "tile_m_list": [
+    8,
+    16
+  ],
+  "design_count": 72,
+  "testbench_count": 24,
+  "equivalence_row_count": 1776,
+  "all_equivalence_pass": true,
+  "tool_failures": [],
+  "cost_config": {
+    "x_width": 8,
+    "acc_width": 32,
+    "lambda_depth": 0.25,
+    "lambda_distance": 0.1,
+    "lambda_fanout": 0.25,
+    "max_fanout": 16,
+    "max_column_distance": 64,
+    "min_cse_usage": 2
+  },
+  "hardware_contract": {
+    "latency": 0,
+    "combinational": true,
+    "x_width": 8,
+    "acc_width": 32,
+    "overflow": "two's-complement wrap at ACCW",
+    "weight_storage": "none; weights are elaborated into topology"
+  }
+}
