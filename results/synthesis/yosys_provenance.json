@@ -1,0 +1,42 @@
+{
+  "result_generated_at": "2026-05-20 13:04:20",
+  "public_record_created_at": "2026-07-16",
+  "source_environment": "private remote experiment environment",
+  "yosys": {
+    "original_run_version": "not captured in the retained summary",
+    "current_executable_version_check": "Yosys 0.64 (git sha1 d8dab5b32666564eca8e18f412973853ce006e61)",
+    "current_executable_checked_at": "2026-07-16",
+    "current_check_is_not_proof_of_original_version": true
+  },
+  "command_template": "python scripts/run_yosys_hardwire_synth.py --root <OUTPUT_ROOT> --yosys <YOSYS> --mappers cmos_balanced --timeout 360",
+  "mapper": "cmos_balanced",
+  "path_normalization": "Only path fields were normalized for publication; numeric CSV fields are unchanged from the retained run.",
+  "designs": [
+    {
+      "name": "hardwire_direct",
+      "top": "hw_direct_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32",
+      "source": "rtl/hw_direct_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32.sv",
+      "source_sha256": "8d7ecb0e518a1833b534b28dbce8526cdbe4daab25d12cce2bd02c9c60d973fd"
+    },
+    {
+      "name": "hardwire_pair_fused",
+      "top": "hw_pair_fused_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32",
+      "source": "rtl/hw_pair_fused_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32.sv",
+      "source_sha256": "d4544132c309e877150cc7adb14ea0fac316e7418cd628d655a7142eb8596705"
+    },
+    {
+      "name": "chisel_direct",
+      "top": "ChiselDirectHardwiredTernary_q_proj_r0_16_n64",
+      "source": "generated://chisel_hardwire/ChiselDirectHardwiredTernary_q_proj_r0_16_n64.sv",
+      "source_sha256": null,
+      "source_retained_in_git": false
+    },
+    {
+      "name": "chisel_pair_fused",
+      "top": "ChiselPairFusedHardwiredTernary_q_proj_r0_16_n64",
+      "source": "generated://chisel_hardwire/ChiselPairFusedHardwiredTernary_q_proj_r0_16_n64.sv",
+      "source_sha256": null,
+      "source_retained_in_git": false
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+    "args":  {
+                 "model_roots":  [
+                                     "external://bitnet-root",
+                                     "external://BitBitforward-root"
+                                 ],
+                 "output_dir":  "results/legacy_shared_decoder",
+                 "max_matrices":  6,
+                 "max_blocks_per_matrix":  64,
+                 "block_sizes":  [
+                                     16,
+                                     32,
+                                     64
+                                 ],
+                 "code_sizes":  [
+                                    2,
+                                    4,
+                                    8,
+                                    16
+                                ],
+                 "decoder_sizes":  [
+                                       128,
+                                       256,
+                                       512,
+                                       1024,
+                                       2048
+                                   ],
+                 "depths":  [
+                                2,
+                                3,
+                                4,
+                                6
+                            ],
+                 "seed":  20260427,
+                 "route_a_config_budget":  0,
+                 "route_a_epochs":  1,
+                 "route_a_train_samples":  512,
+                 "route_a_eval_samples":  100000000,
+                 "route_a_batch_size":  512,
+                 "route_a_lr":  0.03,
+                 "route_a_conflict_weight":  0.05,
+                 "route_a_device":  "auto",
+                 "route_b_espresso_max_minterms":  4096
+             },
+    "model_dirs":  [
+                       "external://models/BitNet-b1.58-2B-4T-bf16",
+                       "external://models/BitNet-b1.58-2B-4T",
+                       "external://models/bitnet_b1_58-large",
+                       "external://models/bitnet_b1_58-xl",
+                       "external://models/bitnet_b1_58-3B"
+                   ],
+    "tensor_refs":  [
+                        {
+                            "model_dir":  "external://models/BitNet-b1.58-2B-4T-bf16",
+                            "key":  "model.layers.0.self_attn.q_proj.weight",
+                            "shape":  [
+                                          2560,
+                                          2560
+                                      ],
+                            "source":  "model.safetensors",
+                            "suffix":  "q_proj",
+                            "dtype":  ""
+                        },
+                        {
+                            "model_dir":  "external://models/BitNet-b1.58-2B-4T-bf16",
+                            "key":  "model.layers.0.self_attn.k_proj.weight",
+                            "shape":  [
+                                          640,
+                                          2560
+                                      ],
+                            "source":  "model.safetensors",
+                            "suffix":  "k_proj",
+                            "dtype":  ""
+                        },
+                        {
+                            "model_dir":  "external://models/BitNet-b1.58-2B-4T-bf16",
+                            "key":  "model.layers.0.self_attn.v_proj.weight",
+                            "shape":  [
+                                          640,
+                                          2560
+                                      ],
+                            "source":  "model.safetensors",
+                            "suffix":  "v_proj",
+                            "dtype":  ""
+                        },
+                        {
+                            "model_dir":  "external://models/BitNet-b1.58-2B-4T-bf16",
+                            "key":  "model.layers.0.self_attn.o_proj.weight",
+                            "shape":  [
+                                          2560,
+                                          2560
+                                      ],
+                            "source":  "model.safetensors",
+                            "suffix":  "o_proj",
+                            "dtype":  ""
+                        },
+                        {
+                            "model_dir":  "external://models/BitNet-b1.58-2B-4T-bf16",
+                            "key":  "model.layers.0.mlp.up_proj.weight",
+                            "shape":  [
+                                          6912,
+                                          2560
+                                      ],
+                            "source":  "model.safetensors",
+                            "suffix":  "up_proj",
+                            "dtype":  ""
+                        },
+                        {
+                            "model_dir":  "external://models/BitNet-b1.58-2B-4T-bf16",
+                            "key":  "model.layers.0.mlp.down_proj.weight",
+                            "shape":  [
+                                          2560,
+                                          6912
+                                      ],
+                            "source":  "model.safetensors",
+                            "suffix":  "down_proj",
+                            "dtype":  ""
+                        }
+                    ],
+    "torch_error":  "",
+    "safetensors_error":  "",
+    "sklearn_error":  "",
+    "pyeda_error":  ""
+}

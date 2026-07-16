@@ -1,0 +1,7 @@
+layer,key,shape,dtype,source_kind,ternary_rule,scale,count_pos,count_zero,count_neg,zero_ratio,nonzero_ratio,entropy,ternary_value_pass
+q_proj,model.layers.0.self_attn.q_proj.weight,2560x2560,torch.bfloat16,real_bitnet_bf16,round_mean_abs,1.218849778175354,1612532,3331434,1609634,0.5083364868164062,0.49166351318359375,1.4914626910127615,True
+k_proj,model.layers.0.self_attn.k_proj.weight,640x2560,torch.bfloat16,real_bitnet_bf16,round_mean_abs,1.7940576076507568,443697,751080,443623,0.4584228515625,0.5415771484375,1.536583525241067,True
+v_proj,model.layers.0.self_attn.v_proj.weight,640x2560,torch.bfloat16,real_bitnet_bf16,round_mean_abs,2.2931177616119385,477625,683548,477227,0.41720458984375,0.58279541015625,1.5629243574397154,True
+o_proj,model.layers.0.self_attn.o_proj.weight,2560x2560,torch.bfloat16,real_bitnet_bf16,round_mean_abs,0.9655929803848267,1708978,3132965,1711657,0.47805252075195315,0.5219474792480469,1.5205569327627828,True
+up_proj,model.layers.0.mlp.up_proj.weight,6912x2560,torch.bfloat16,real_bitnet_bf16,round_mean_abs,1.8309293985366821,5437036,6820244,5437440,0.38543949833622687,0.6145605016637732,1.5763538448068828,True
+down_proj,model.layers.0.mlp.down_proj.weight,2560x6912,torch.bfloat16,real_bitnet_bf16,round_mean_abs,2.163142442703247,5416678,6863467,5414575,0.38788220440899884,0.6121177955910012,1.575537031300993,True

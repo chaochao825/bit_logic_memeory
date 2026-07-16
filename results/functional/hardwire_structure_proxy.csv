@@ -1,0 +1,2 @@
+layer,rtl_layer,shape,source_row_start,source_row_end,source_col_count,weight_sha256,direct_pos_terms,direct_neg_terms,direct_nonzero_terms,direct_tree_adders,direct_explicit_not_neg_terms,pair_copy_count,pair_neg_count,pair_preadd_sub_count,pair_pos_terms,pair_neg_terms,pair_nonzero_terms,pair_tree_adders,pair_explicit_not_neg_terms,direct_zero_terms,note
+q_proj,q_proj_paircrop_r0_16_n64,16x64,0,16,64,8619235c7c3f4fcad2f927f20804fa6f9687dbcd8a0823feb66417c342004278,281,311,592,576,311,1,1,2,272,303,575,559,303,432,structural count only; no PPA claim

@@ -1,0 +1,6 @@
+"tool","stage","status","rtl_file","details"
+"static_scan","design_synth_subset","PASS","rtl/hw_direct_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32.sv,rtl/hw_pair_fused_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32.sv",""
+"verilator","tool_version","INFO","","Verilator 4.036 2020-06-06 rev v4.036"
+"verilator","lint_strict","PASS","rtl/hw_direct_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32.sv,rtl/hw_pair_fused_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32.sv","see hardwire_verilator_lint_strict.log"
+"verilator","lint_compat","PASS","rtl/hw_direct_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32.sv,rtl/hw_pair_fused_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32.sv","see hardwire_verilator_lint.log"
+"verilator","simulation","PARTIAL","sim/tb_hw_ternary_q_proj_paircrop_r0_16_n64_xw8_accw32.sv","installed Verilator lacks --binary; lint fallback used; see hardwire_verilator_binary_probe.log"

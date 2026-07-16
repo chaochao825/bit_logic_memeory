@@ -1,0 +1,4 @@
+"tool","stage","status","rtl_file","details"
+"static_scan","design_synth_subset","PASS","generated://legacy_rtl/direct_hardwired_layer_q_proj_paircrop_r0_16_n64_tile16.sv,generated://legacy_rtl/pair_fused_layer_q_proj_paircrop_r0_16_n64_tile16.sv",""
+"verilator","simulation","PARTIAL","generated://legacy_sim/tb_q_proj_paircrop_r0_16_n64_tile16.sv","installed Verilator lacks --binary; ran lint fallback"
+"verilator","lint_fallback","PASS","generated://legacy_rtl/direct_hardwired_layer_q_proj_paircrop_r0_16_n64_tile16.sv,generated://legacy_rtl/pair_fused_layer_q_proj_paircrop_r0_16_n64_tile16.sv","see verilator_lint.log"

@@ -1,0 +1,29 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Model/data payloads are intentionally external.
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+
+# Generated hardware and EDA outputs.
+chisel_hardwire/target/
+chisel_hardwire/project/target/
+chisel_hardwire/generated/
+synth_yosys/
+obj_dir/
+/work/
+*.vcd
+*.fst
+*.fsdb
+*.wlf
+*.log
+
+# Deletions are staged here and never published.
+trash/

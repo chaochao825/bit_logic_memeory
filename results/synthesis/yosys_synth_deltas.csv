@@ -1,0 +1,3 @@
+family,mapper,direct_post_cells,pair_post_cells,cell_delta_pct,direct_transistor_proxy,pair_transistor_proxy,transistor_delta_pct,direct_ltp_levels,pair_ltp_levels,ltp_delta_levels,ltp_delta_pct
+python_sv,cmos_balanced,23150.0,23913.0,3.2958963282937366,170618.0,169168.0,-0.8498517155282561,26.0,28.0,2.0,7.6923076923076925
+chisel,cmos_balanced,33553.0,33536.0,-0.05066611033290615,235158.0,234690.0,-0.19901513025285128,106.0,105.0,-1.0,-0.9433962264150944

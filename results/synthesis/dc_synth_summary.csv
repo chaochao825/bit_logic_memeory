@@ -1,0 +1,3 @@
+design,dc_rc,stage_status,cell_area,cells,nets,setup_wns_ns,data_arrival_ns,data_required_ns,hold_wns_ns,constraint_violations,check_warnings,runtime_s
+direct,0,"FAIL_TIMING_CONSTRAINTS",26772.605706,48339,69322,-1.80,3.45,1.65,1.83,513,9447,627
+pair_fused,0,"FAIL_TIMING_CONSTRAINTS",27378.161679,50774,70472,-1.77,3.42,1.65,1.83,513,10099,672
