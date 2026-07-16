@@ -1,0 +1,3 @@
+ChiselCbCSE_l0_q_proj_d16_k64_h815b557416b2707d.sv
+ChiselCbDirect_l0_q_proj_d16_k64_h815b557416b2707d.sv
+ChiselCbSelector_l0_q_proj_d16_k64_h815b557416b2707d.sv

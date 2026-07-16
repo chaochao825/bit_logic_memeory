@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-07-16 21:12:56",
+  "artifact": "work/vq_artifacts/layer0_q_proj_d16_k64_mse_s21277951.npz",
+  "artifact_id": "layer0_q_proj_d16_k64_mse_s21277951",
+  "codebook_sha256_16": "815b557416b2707d",
+  "mapping_sha256_16": "7f6c87c3f05b94f3",
+  "project": "chisel_vq_codebook",
+  "vcs_testbench": "chisel_vq_codebook/generated/tb/tb_chisel_vq_l0_q_proj_d16_k64_h815b557416b2707d.sv",
+  "generate_status": "PASS",
+  "test_status": "FAIL",
+  "emit_status": "PASS",
+  "vcs_test_status": "PASS",
+  "vcs_run_ids": [
+    "20260716-225954-169-sim-ChiselCbDirect_l0_q_proj_d16_k64_h815b557416b2707d"
+  ],
+  "vcs_expected_comparisons": 3200,
+  "overall_rtl_validation_status": "PASS",
+  "updated_at": "2026-07-16 23:15:37"
+}

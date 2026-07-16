@@ -21,6 +21,10 @@ chisel_signed_cse/project/target/
 chisel_signed_cse/build/
 chisel_signed_cse/tools/
 chisel_signed_cse/generated/rtl/*.anno.json
+chisel_vq_codebook/target/
+chisel_vq_codebook/project/target/
+chisel_vq_codebook/build/
+chisel_vq_codebook/generated/rtl/verification/
 synth_yosys/
 obj_dir/
 /work/

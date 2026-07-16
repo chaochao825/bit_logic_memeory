@@ -1,130 +1,132 @@
 # Bit Logic Memory
 
-This repository evaluates a fixed-model implementation of ternary BitNet
-weights. A weight matrix is compiled into combinational arithmetic topology
-instead of being exposed as a runtime SRAM, ROM, register file, or weight port.
+This repository studies fixed-model ternary BitNet arithmetic. The current
+main line uses ternary vector quantization (VQ) so that repeated weight blocks
+are represented by indices into a small fixed codebook:
 
 ```text
-W = +1  -> add the activation
-W = -1  -> subtract the activation
-W =  0  -> emit no contribution
+W_hat[r, g] = C[I[r, g]]
+C in {-1, 0, +1}^{K x d}
 ```
 
-The current flow uses real `BitNet-b1.58-2B-4T-bf16` checkpoint tensors and
-compares three exact implementations:
+The matrix-vector product is evaluated without reconstructing scalar weights:
 
-1. **Direct hardwire**
-   Every nonzero ternary coefficient becomes a signed activation term.
-2. **Exact COPYNEG fusion**
-   Equal or negated column segments inside a row tile share one base segment
-   after an `x_i + x_j` or `x_i - x_j` activation pre-operation.
-3. **Binary Signed CSE**
-   Repeated signed activation pairs are shared across only the output rows
-   where their two source weights match exactly.
+```text
+p[g, k] = dot(C[k], x[g])
+y[r] = sum_g p[g, I[r, g]]
+```
 
-There is no approximation, residual, runtime weight memory, or hardened
-shared-decoder claim in this experiment.
+Each codebook dot product is compiled into hardwired add/subtract/skip
+arithmetic. Signed common-subexpression elimination (CSE) shares exact
+`x_i + x_j` and `x_i - x_j` terms across codewords. Runtime data contains VQ
+indices, not scalar ternary weights.
 
 ## Current Verdict
 
+The implementation and RTL flow are functionally validated, but the present
+VQ models do not pass the joint model-quality gate.
+
 | Question | Result |
 |---|---|
-| Ternary conversion is exactly `{-1,0,+1}` | PASS |
-| Python reconstruction and matvec equivalence | PASS |
-| Generated SystemVerilog equivalence | PASS, zero mismatch |
-| Chisel compile, ChiselSim, and RTL emission | PASS |
-| Chisel-emitted RTL under VCS | PASS, 1,776 comparisons |
-| Standard-cell elaboration and mapping | PASS for the audited sweep |
-| Broad exact COPYNEG opportunity | Negative beyond short row tiles |
-| Binary Signed CSE structural opportunity | Positive |
-| Mapped area/power benefit | Mixed to Negative so far |
-| Mapped combinational delay benefit | Often Positive, case-dependent |
+| Ternary extraction and artifact hashing | PASS |
+| Complete rate accounting | PASS |
+| Configurations below `1.2 bit/weight` | 2,218 / 2,400 |
+| Joint `bpw < 1.2` and output `NMSE < 1e-3` | 0 / 2,400 |
+| Selected end-to-end perplexity gate | FAIL |
+| Python-generated RTL mapping reconstruction | PASS |
+| Python + Chisel VCS validation | PASS, 34,304 comparisons |
+| Yosys generic mapping | PASS, 7 / 7 designs |
+| Design Compiler codebook engines | PASS, 9 / 9 |
+| Integrated VQ tile area break-even | Conditional Positive at high reuse |
+| Overall VQ + hardwired codebook GO | NO-GO |
 
-Functional validation does not imply physical PPA improvement. Reported DC
-power is vectorless low-effort estimation, and full-layer values are explicitly
-marked as first-order logic estimates rather than placed-and-routed results.
-
-## When Reuse Is Legal
-
-For row tile `[r0:r1)`, define:
+The best evaluated point below `1.2 bpw` is activation-aware `d=8, K=64`
+with 10% exact escape correction:
 
 ```text
-c_j = W[r0:r1, j]
+practical_bpw = 1.120673
+output_nmse   = 0.028842
+output_cosine = 0.992473
 ```
 
-An exact pair is reusable only when:
+It is much better than weight-MSE VQ, but still far from the `1e-3` output
+NMSE gate. The no-escape version reaches `0.917934 bpw` with output NMSE
+`0.047732`.
 
-```text
-COPY: c_j =  c_i
-NEG:  c_j = -c_i
-```
+## Hardware Result
 
-Then:
+For the real layer-0 `q_proj`, `d=16, K=64` codebook, the width-aware
+hardwired VQ tile is compared with a runtime 2-bit ternary arithmetic baseline
+under the same 2 ns Design Compiler constraint:
 
-```text
-COPY: W_i*x_i + W_j*x_j = W_i*(x_i + x_j)
-NEG:  W_i*x_i + W_j*x_j = W_i*(x_i - x_j)
-```
+| Reused rows `R` | Scalar area | VQ area | VQ area change | Scalar delay | VQ delay |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 3,613.93 | 8,605.93 | +138.13% | 1.568 ns | 1.412 ns |
+| 32 | 14,157.99 | 17,192.57 | +21.43% | 1.779 ns | 1.680 ns |
+| 64 | 28,274.78 | 27,982.71 | -1.03% | 1.979 ns | 1.832 ns |
+| 128 | 66,755.18 | 50,329.06 | -24.61% | 1.982 ns | 1.991 ns |
 
-Each segment participates in at most one selected K=2 pair. The raw reuse
-ratio is:
+This is a synthesis-stage arithmetic-boundary comparison, not post-layout
+PPA. Reported power is vectorless low-effort estimation. The hardware-positive
+`d=16` codebook is also highly lossy (`output NMSE = 0.80536`), so it is not an
+overall positive model result.
 
-```text
-reuse_ratio = 2 * selected_pair_count / total_column_segments
-```
+## Implementations
 
-This metric counts all-zero segment pairs, which are legal but remove no
-nonzero arithmetic. The more useful companion metric is:
+- Python VQ training: weight MSE, activation-aware, and product VQ.
+- Practical rate accounting: indices, entropy, codebook, metadata, palettes,
+  escape bitmap, and exact escape payload.
+- Python RTL generation: direct, Signed CSE, width-aware Signed CSE,
+  selectors, integrated VQ tiles, scalar baselines, and testbenches.
+- Chisel 7.11 implementation: elaboration-time codebook and CSE constants,
+  CIRCT-emitted synthesizable SystemVerilog, and an independent VCS testbench.
+- EDA automation: explicit source closures, automatic top selection,
+  per-connection environment initialization, archived logs/reports, strict
+  warning classification, and malformed-payload recovery.
 
-```text
-nonzero_weighted_reuse =
-    eliminated_nonzero_weight_terms / direct_nonzero_weight_terms
-```
-
-Across 48 fixed representative crops, mean raw reuse is `26.97%` at tile 8,
-while mean nonzero-weighted reuse is `9.76%`. At tile 16 the useful value falls
-to `0.355%`, and it is effectively zero by tile 64/128. Shuffle-null analysis
-therefore does not support a broad learned exact-segment codebook claim.
+Hardwired VQ production RTL has no scalar weight SRAM/ROM or runtime scalar
+weight port, and no file I/O, `initial`, dynamic array, DPI, or
+simulation-only shortcut. The separately labeled scalar comparison module
+does expose runtime 2-bit ternary coefficients by design.
 
 ## Evidence Map
 
-- [Current one-page summary](DLG_CIM_CURRENT_SUMMARY.md)
-- [Theory and reuse definitions](docs/THEORY.md)
-- [Method and experiment selection](docs/METHOD.md)
-- [Current results](docs/RESULTS.md)
-- [Final analysis and next experiment](docs/FINAL_ANALYSIS.md)
-- [Standard-cell synthesis analysis](docs/SYNTHESIS_ANALYSIS.md)
-- [Fault amplification analysis](docs/FAULT_ANALYSIS.md)
-- [RTL arithmetic and interface contract](docs/RTL_CONTRACT.md)
+- [VQ theory and rate accounting](docs/VQ_THEORY.md)
+- [Hardwired architecture and synthesis boundary](docs/VQ_HARDWARE_ARCHITECTURE.md)
+- [Final VQ analysis](docs/VQ_FINAL_ANALYSIS.md)
 - [Reproducibility commands](docs/REPRODUCIBILITY.md)
-- [Mandatory independent review gates](docs/REVIEW_GATES.md)
-- [Related work notes](docs/RELATED_WORK.md)
-- [Chisel implementation](chisel_signed_cse/README.md)
+- [Mandatory review gates](docs/REVIEW_GATES.md)
+- [One-page current summary](VQ_HARDWIRED_CODEBOOK_SUMMARY.md)
+- [Chisel implementation](chisel_vq_codebook/README.md)
 
-Machine-readable artifacts are under [`results/`](results), generated mappings
-under [`mapping/`](mapping), SystemVerilog under [`rtl/`](rtl), and
-self-checking testbenches under [`sim/`](sim).
+Machine-readable results are under [`results/`](results), codebook mappings
+under [`mapping/vq_codebook/`](mapping/vq_codebook), generated SystemVerilog
+under [`rtl/`](rtl), and self-checking testbenches under [`sim/`](sim).
 
-## Quick Checks
+## Quick Check
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-The full real-weight and EDA commands are documented in
-[docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md). Model checkpoints, private
-EDA libraries, credentials, build caches, logs, and archived netlists are not
+The current regression has 86 passing tests and one environment-dependent
+skip. Model checkpoints, trained artifact payloads, private EDA libraries,
+credentials, build caches, simulator logs, and archived netlists are not
 published.
 
 ## Historical Context
 
-The earlier shared-decoder logic-memory experiment remains available under
-`results/legacy_shared_decoder/`. Its aggregate conclusion was Negative: no
-non-raw aggregate configuration achieved total storage below `1.58 bpp`.
-The current work therefore studies fixed-model arithmetic topology, not a
-renewed compression-below-1.58 claim.
+Earlier experiments remain in the repository:
+
+- shared-decoder logic-memory compression was aggregate Negative: no non-raw
+  aggregate row fell below the `1.58 bpp` reference;
+- exact whole-matrix COPY/NEG reuse was weak beyond short row tiles;
+- whole-matrix Signed CSE reduced structural terms but had mixed mapped PPA.
+
+Those results motivated the current codebook-centric direction. They are not
+combined with the VQ results to make a stronger claim.
 
 ## License
 
-No open-source license has been selected yet. Do not assume redistribution
-rights beyond what the repository owner explicitly grants.
+No open-source license has been selected. Do not assume redistribution rights
+beyond what the repository owner explicitly grants.

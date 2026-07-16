@@ -1,0 +1,9 @@
+scenario,dataset,model_checkpoint,layer_index,projection,vq_type,vector_dim,requested_k,practical_bpw,tensor_sha256_16,codebook_sha256_16,eval_sequences,sequence_length,token_count,perplexity,relative_ppl_increase_pct,elapsed_seconds,status
+baseline_original_bitnet,c4,external://models/bitnet_b1_58-3B,,,none,,,1.584962500721156,,,8,2048,16376,40.72681649379874,0.0,4.083976984024048,PASS
+baseline_original_bitnet,wikitext2,external://models/bitnet_b1_58-3B,,,none,,,1.584962500721156,,,8,2048,16376,36.149074424425855,0.0,3.3403141498565674,PASS
+single_layer_projection_vq,c4,external://models/bitnet_b1_58-3B,0,q_proj,mse,8,64,0.7655593262500361,5745f93a8aba57c8,db7a56f363ac2c18,8,2048,16376,49.09048308688331,20.53601855759599,3.341161012649536,PASS
+single_layer_projection_vq,wikitext2,external://models/bitnet_b1_58-3B,0,q_proj,mse,8,64,0.7655593262500361,5745f93a8aba57c8,db7a56f363ac2c18,8,2048,16376,44.70924309706297,23.68018769203404,3.3421199321746826,PASS
+single_layer_projection_vq,c4,external://models/bitnet_b1_58-3B,0,q_proj,mse,8,256,1.0796583987501442,5745f93a8aba57c8,6ca5530e7f32f3be,8,2048,16376,43.0956270956072,5.816341186817664,3.3411552906036377,PASS
+single_layer_projection_vq,wikitext2,external://models/bitnet_b1_58-3B,0,q_proj,mse,8,256,1.0796583987501442,5745f93a8aba57c8,6ca5530e7f32f3be,8,2048,16376,38.44358023434222,6.347343179459042,3.3423752784729004,PASS
+single_layer_projection_vq,c4,external://models/bitnet_b1_58-3B,0,q_proj,activation_diag,8,64,0.765560498125036,5745f93a8aba57c8,2124025561308381,8,2048,16376,47.43806111715894,16.4786870203373,3.3431053161621094,PASS
+single_layer_projection_vq,wikitext2,external://models/bitnet_b1_58-3B,0,q_proj,activation_diag,8,64,0.765560498125036,5745f93a8aba57c8,2124025561308381,8,2048,16376,43.18447450066438,19.462185929398835,3.3495988845825195,PASS

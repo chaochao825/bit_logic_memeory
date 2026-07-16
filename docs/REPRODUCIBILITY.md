@@ -1,184 +1,266 @@
 # Reproducibility
 
-## 1. Python Environment
+## 1. Environment And External Data
 
-Use Python 3.10+ with:
+Use Python 3.10+:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-The real checkpoint must be available locally. Example:
+The model checkpoint, calibration datasets, trained VQ artifacts, EDA
+libraries, credentials, and archived tool logs are external. Public result
+rows identify them by logical path and content hash.
+
+Example shell variables:
 
 ```bash
-MODEL_ROOTS=(
-  /path/to/bitnet
-  /path/to/BitBitforward
-)
+MODEL_DIR=/path/to/bitnet_b1_58-3B
+C4_ARROW=/path/to/c4-validation.arrow
+WIKITEXT_ARROW=/path/to/wikitext-test.arrow
+ARTIFACT_DIR=/path/to/vq_artifacts
 ```
 
-## 2. Entropy And Shuffle Nulls
+## 2. Extract Ternary Weights
 
 ```bash
-python scripts/run_entropy_reuse_analysis.py \
+python scripts/extract_ternary_blocks.py \
   --repo-root . \
-  --model-roots "${MODEL_ROOTS[@]}" \
-  --layer-indices 0 10 20 29 \
+  --model-roots "$MODEL_DIR" \
+  --layer-indices 0 10 20 25 \
   --projections q_proj k_proj v_proj o_proj up_proj down_proj \
-  --tile-m-list 8 16 32 64 128 \
-  --crop-count 2 \
-  --crop-rows 256 \
-  --crop-cols 512 \
-  --shuffle-repeats 8 \
+  --seed 20260716 \
+  --output-dir work/vq_weights \
+  --manifest work/vq_weights/manifest.csv
+```
+
+The extractor records source tensor coordinates and hashes and verifies that
+the emitted values are exactly `{-1, 0, +1}`.
+
+## 3. Train VQ Codebooks
+
+Weight-MSE VQ:
+
+```bash
+python scripts/train_ternary_vq.py \
+  --repo-root . \
+  --weight-manifest work/vq_weights/manifest.csv \
+  --vector-dims 8 16 32 \
+  --codebook-sizes 16 32 64 128 256 \
+  --seed 20260716 \
+  --artifact-dir "$ARTIFACT_DIR/mse"
+```
+
+Collect calibration activations:
+
+```bash
+python scripts/collect_vq_activations.py \
+  --model-dir "$MODEL_DIR" \
+  --c4-arrow "$C4_ARROW" \
+  --layer-indices 0 10 20 25 \
+  --calibration-sequences 128 \
+  --sequence-length 512 \
+  --seed 20260716 \
+  --output-dir work/vq_activations
+```
+
+Activation-aware VQ:
+
+```bash
+python scripts/train_activation_aware_vq.py \
+  --repo-root . \
+  --weight-manifest work/vq_weights/manifest.csv \
+  --activation-dir work/vq_activations \
+  --vector-dims 8 16 32 \
+  --codebook-sizes 16 32 64 128 256 \
+  --covariance-mode activation_diag \
+  --seed 20260716 \
+  --artifact-dir "$ARTIFACT_DIR/activation_diag"
+```
+
+Product-VQ experiments use `scripts/train_product_vq.py`; the exact product
+specifications are stored in each artifact manifest.
+
+## 4. Rate, Distortion, And Perplexity
+
+```bash
+python scripts/analyze_index_entropy.py \
+  --repo-root . \
+  --artifact-dirs "$ARTIFACT_DIR/mse" "$ARTIFACT_DIR/activation_diag" \
+  --escape-fractions 0 0.01 0.05 0.1
+
+python scripts/evaluate_vq_model.py \
+  --repo-root . \
+  --artifact-dirs "$ARTIFACT_DIR/mse" "$ARTIFACT_DIR/activation_diag" \
+  --activation-dir work/vq_activations \
+  --activation-split second_half \
+  --escape-fractions 0 0.01 0.05 0.1 \
   --seed 20260716
 ```
 
-## 3. Cost-Aware COPYNEG And Signed CSE
+Evaluate selected artifacts end to end:
 
 ```bash
-python scripts/run_signed_cse.py \
+python scripts/evaluate_vq_ppl.py \
   --repo-root . \
-  --crop-manifest results/representative_crops.csv \
-  --model-roots "${MODEL_ROOTS[@]}" \
-  --layer-indices 0 10 20 29 \
-  --projections q_proj k_proj v_proj o_proj up_proj down_proj \
-  --tile-m-list 8 16 32 \
-  --hardware-rows 32 \
-  --hardware-cols 128 \
+  --model-dir "$MODEL_DIR" \
+  --artifacts /path/to/selected-a.npz /path/to/selected-b.npz \
+  --dataset c4 "$C4_ARROW" \
+  --eval-sequences 128 \
+  --sequence-length 512 \
+  --device cuda
+
+python scripts/evaluate_vq_ppl.py \
+  --repo-root . \
+  --model-dir "$MODEL_DIR" \
+  --artifacts /path/to/selected-a.npz /path/to/selected-b.npz \
+  --dataset wikitext2 "$WIKITEXT_ARROW" \
+  --eval-sequences 128 \
+  --sequence-length 512 \
+  --device cuda
+```
+
+`practical_bpw` includes index, codebook, metadata, escape bitmap, and exact
+escape payload. Ternary payloads are charged at `log2(3)` bits/trit under an
+efficient packed-base-3 assumption; no serialized codec is implemented.
+Ideal index entropy is reported separately and is not substituted for the
+complete accounting model.
+
+## 5. Python-Generated RTL
+
+```bash
+python scripts/generate_codebook_rtl.py \
+  --repo-root . \
+  --artifacts \
+    /path/to/layer0_q_d16_k64.npz \
+    /path/to/layer10_down_d16_k64.npz \
+    /path/to/layer25_k_d8_k64_activation_diag.npz \
   --x-width 8 \
-  --acc-width 32 \
-  --max-fanout 16 \
-  --max-column-distance 64 \
-  --min-cse-usage 2 \
+  --reuse-rows 8 16 32 64 128 \
   --seed 20260716
 ```
 
-## 4. Unified RTL
+This emits direct, Signed-CSE, width-aware Signed-CSE, selector, integrated
+VQ tile, scalar runtime baseline, and self-checking testbench files. The
+mapping reconstruction check must pass before RTL is written.
 
-```bash
-python scripts/generate_signed_cse_rtl.py \
-  --repo-root . \
-  --model-roots "${MODEL_ROOTS[@]}" \
-  --layer-crop 0:crop00 20:crop01 \
-  --tile-m-list 8 16 \
-  --hardware-rows 16 \
-  --hardware-cols 64 \
-  --x-width 8 \
-  --acc-width 32
-```
-
-The generated manifest is `results/rtl_design_manifest.csv`.
-
-## 5. Chisel
+## 6. Chisel
 
 Required:
 
 - Java 11+;
 - sbt 1.9.9;
 - Chisel 7.11.0 / Scala 2.13.18;
-- Verilator 5.x for ChiselSim.
+- CIRCT/firtool available through the Chisel dependency;
+- Verilator 5.x for local ChiselSim.
 
 ```bash
-python scripts/run_chisel_signed_cse_flow.py \
+python scripts/run_chisel_vq_codebook_flow.py \
   --repo-root . \
-  --model-roots "${MODEL_ROOTS[@]}" \
-  --case-index 0 \
-  --tile-m 16 \
-  --run-sbt
+  --artifact /path/to/layer0_q_d16_k64.npz \
+  --x-width 8 \
+  --reuse-rows 32 \
+  --seed 20260716 \
+  --run
 ```
 
-Equivalent direct project commands:
+Equivalent direct commands:
 
 ```bash
-cd chisel_signed_cse
+cd chisel_vq_codebook
 sbt -batch test
-sbt -batch "runMain bitnet.EmitAll"
+sbt -batch "runMain bitnetvq.EmitAll"
 ```
 
-## 6. Fault Amplification
+When local ChiselSim is unavailable, the emitted RTL is validated by the
+independent VCS testbench in `chisel_vq_codebook/generated/tb/`.
 
-```bash
-python scripts/run_fault_amplification.py \
-  --repo-root . \
-  --model-roots "${MODEL_ROOTS[@]}" \
-  --tile-m-list 8 16 32
-```
-
-## 7. Full-Width Probe
-
-```bash
-python scripts/generate_full_width_probe.py \
-  --repo-root . \
-  --model-roots "${MODEL_ROOTS[@]}" \
-  --projection q_proj \
-  --row-count 1
-```
-
-## 8. EDA Sweep
-
-The public repository contains the sweep driver, not the private standard-cell
-library or server credentials. Point `--eda-root` to a configured copy of the
-EDA wrapper and provide the remote upload directory through an environment
-variable.
+## 7. Yosys Generic Mapping
 
 ```powershell
-$env:BIT_LOGIC_EDA_REMOTE_RTL_DIR = "/path/to/EDA_flow/rtl/src/bit_logic_memory"
+python scripts\run_vq_yosys_analysis.py `
+  --repo-root . `
+  --yosys D:\path\to\oss-cad-suite\bin\yosys.exe
+```
 
-python scripts\run_eda_sweep.py `
+These rows compare generic Yosys/ABC topology only. They are not standard-cell
+PPA and are not mixed with Design Compiler results.
+
+## 8. VCS Bit-Exact Validation
+
+Point `--eda-root` to a configured copy of the repository-local EDA wrapper:
+
+```powershell
+python scripts\run_codebook_vcs.py `
   --repo-root . `
   --eda-root E:\path\to\eda_flow `
   --profile 169 `
-  --case-indices 0 1 2 3 4 5 6 7 8 9 10 11 `
-  --tile-m-list 16
+  --suites python chisel
 ```
 
-Reclassify archived runs after updating report parsing:
+Each run passes an explicit RTL source closure and testbench. A functional pass
+requires the exact reported test count, exact comparison count, a
+`SIM_SUMMARY PASS` marker, zero mismatch markers, and successful VCS/wrapper
+return codes.
+
+## 9. Design Compiler
+
+Run codebook engines and integrated VQ/scalar tiles:
 
 ```powershell
-python scripts\run_eda_sweep.py `
+python scripts\run_codebook_synthesis.py `
   --repo-root . `
   --eda-root E:\path\to\eda_flow `
   --profile 169 `
-  --case-indices 0 1 2 3 4 5 6 7 8 9 10 11 `
-  --tile-m-list 16 `
+  --clock-period-ns 2.0 `
+  --design-kinds codebook_engine vq_partial_tile scalar_partial_tile
+```
+
+Reclassify archived runs after changing only report/audit logic:
+
+```powershell
+python scripts\run_codebook_synthesis.py `
+  --repo-root . `
+  --eda-root E:\path\to\eda_flow `
+  --profile 169 `
   --reparse-only
 ```
 
-Run the full-input-width row probe after uploading its generated source:
+The wrapper initializes the remote EDA environment for every connection,
+rewrites the selected top module, and supplies only the explicit source
+closure. Reported power is vectorless low-effort estimation.
 
-```powershell
-python scripts\run_eda_sweep.py `
-  --repo-root . `
-  --eda-root E:\path\to\eda_flow `
-  --profile 169 `
-  --manifest results\full_width_probe_manifest.csv `
-  --case-indices 100 `
-  --tile-m-list 1 `
-  --methods direct `
-  --output results\full_width_synthesis.csv `
-  --skip-upload
-```
-
-Summarize:
+## 10. Pareto Summary
 
 ```bash
-python scripts/summarize_synthesis.py --repo-root .
+python scripts/summarize_vq_pareto.py --repo-root .
 ```
 
-## 9. Artifact Integrity
+The system summary keeps separate gates for rate/output error, perplexity,
+codebook mapping, and integrated VQ-tile area break-even. An overall positive
+claim requires every applicable gate to pass.
+
+## 11. Legacy Exact-Reuse Flow
+
+The earlier exact COPY/NEG and whole-matrix Signed-CSE flow remains
+reproducible with:
 
 ```bash
-python scripts/verify_mapping_artifacts.py
+python scripts/run_entropy_reuse_analysis.py --repo-root . ...
+python scripts/run_signed_cse.py --repo-root . ...
+python scripts/generate_signed_cse_rtl.py --repo-root . ...
+python scripts/run_fault_amplification.py --repo-root . ...
+python scripts/run_eda_sweep.py --repo-root . ...
 ```
 
-Use `--repair` only when migrating an older result set whose embedded hash was
-computed before final case identity metadata was added.
+See `docs/FINAL_ANALYSIS.md` and `docs/SYNTHESIS_ANALYSIS.md` for that
+experiment's scope and conclusions.
 
-## 10. Local Tests
+## 12. Local Regression
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-Every randomized operation uses a recorded deterministic seed. Result files
-record tensor coordinates, hashes, tool settings, and fallback status.
+Randomized operations use recorded deterministic seeds. Published result rows
+record model/tensor identity, hashes, tool settings, and fallback status.

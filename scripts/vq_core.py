@@ -1,0 +1,1021 @@
+#!/usr/bin/env python3
+"""Core ternary vector-quantization algorithms and rate accounting."""
+
+from __future__ import annotations
+
+import hashlib
+import math
+from dataclasses import dataclass
+from typing import Dict, Iterable, Mapping, Optional, Sequence, Tuple
+
+import numpy as np
+
+
+LOG2_TRIT = math.log2(3.0)
+
+
+@dataclass(frozen=True)
+class BlockLayout:
+    rows: int
+    cols: int
+    vector_dim: int
+    group_count: int
+    padded_cols: int
+    valid_dims: np.ndarray
+
+
+@dataclass
+class VQFit:
+    codebook: np.ndarray
+    indices: np.ndarray
+    block_error: np.ndarray
+    objective_history: list[float]
+    requested_k: int
+    active_k: int
+    iterations: int
+    converged: bool
+    distortion_type: str
+    seed: int
+
+
+@dataclass
+class ProductVQFit:
+    codebooks: np.ndarray
+    indices: np.ndarray
+    block_error: np.ndarray
+    component_fits: list[VQFit]
+    vector_dim: int
+    subvector_dim: int
+    product_count: int
+    requested_k: int
+    active_ks: np.ndarray
+    seed: int
+
+
+def validate_ternary(values: np.ndarray, name: str = "values") -> np.ndarray:
+    arr = np.asarray(values)
+    if arr.ndim == 0:
+        raise ValueError(f"{name} must be an array")
+    if not np.isin(arr, (-1, 0, 1)).all():
+        unique = np.unique(arr)
+        raise ValueError(f"{name} is not ternary; observed values={unique[:16]}")
+    return arr.astype(np.int8, copy=False)
+
+
+def blockify_rows(weights: np.ndarray, vector_dim: int) -> Tuple[np.ndarray, BlockLayout]:
+    """Split every matrix row into fixed-width vectors, padding the last group."""
+    w = validate_ternary(weights, "weights")
+    if w.ndim != 2:
+        raise ValueError(f"weights must be rank-2, got shape={w.shape}")
+    if vector_dim <= 0:
+        raise ValueError("vector_dim must be positive")
+    rows, cols = map(int, w.shape)
+    group_count = (cols + vector_dim - 1) // vector_dim
+    padded_cols = group_count * vector_dim
+    padded = np.zeros((rows, padded_cols), dtype=np.int8)
+    padded[:, :cols] = w
+    valid_dims = np.full(group_count, vector_dim, dtype=np.int32)
+    if group_count:
+        valid_dims[-1] = cols - (group_count - 1) * vector_dim
+    layout = BlockLayout(
+        rows=rows,
+        cols=cols,
+        vector_dim=vector_dim,
+        group_count=group_count,
+        padded_cols=padded_cols,
+        valid_dims=valid_dims,
+    )
+    return padded.reshape(rows, group_count, vector_dim), layout
+
+
+def unblockify_rows(blocks: np.ndarray, layout: BlockLayout) -> np.ndarray:
+    arr = validate_ternary(blocks, "blocks")
+    expected = (layout.rows, layout.group_count, layout.vector_dim)
+    if arr.shape != expected:
+        raise ValueError(f"blocks shape {arr.shape} does not match layout {expected}")
+    return arr.reshape(layout.rows, layout.padded_cols)[:, : layout.cols].copy()
+
+
+def flatten_blocks(blocks: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    if blocks.ndim != 3:
+        raise ValueError(f"blocks must be rank-3, got shape={blocks.shape}")
+    rows, groups, vector_dim = blocks.shape
+    flat = blocks.reshape(rows * groups, vector_dim)
+    group_ids = np.tile(np.arange(groups, dtype=np.int32), rows)
+    return flat, group_ids
+
+
+def codebook_sha256_16(codebook: np.ndarray) -> str:
+    c = validate_ternary(codebook, "codebook")
+    return hashlib.sha256(np.ascontiguousarray(c).tobytes()).hexdigest()[:16]
+
+
+def index_sha256_16(indices: np.ndarray) -> str:
+    idx = np.ascontiguousarray(indices.astype(np.int32, copy=False))
+    return hashlib.sha256(idx.tobytes()).hexdigest()[:16]
+
+
+def _validate_distortion_inputs(
+    distortion_type: str,
+    group_count: int,
+    vector_dim: int,
+    covariance_diag: Optional[np.ndarray],
+    covariance: Optional[np.ndarray],
+) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+    if distortion_type == "mse":
+        return None, None
+    if distortion_type == "activation_diag":
+        if covariance_diag is None:
+            raise ValueError("activation_diag requires covariance_diag")
+        diag = np.asarray(covariance_diag, dtype=np.float64)
+        if diag.shape != (group_count, vector_dim):
+            raise ValueError(
+                "covariance_diag shape must be "
+                f"{(group_count, vector_dim)}, got {diag.shape}"
+            )
+        return np.maximum(diag, 0.0), None
+    if distortion_type == "activation_full":
+        if covariance is None:
+            raise ValueError("activation_full requires covariance")
+        cov = np.asarray(covariance, dtype=np.float64)
+        if cov.shape != (group_count, vector_dim, vector_dim):
+            raise ValueError(
+                "covariance shape must be "
+                f"{(group_count, vector_dim, vector_dim)}, got {cov.shape}"
+            )
+        cov = 0.5 * (cov + np.swapaxes(cov, 1, 2))
+        return None, cov
+    raise ValueError(f"unsupported distortion_type={distortion_type!r}")
+
+
+def _distance_matrix(
+    samples: np.ndarray,
+    codebook: np.ndarray,
+    group_ids: np.ndarray,
+    distortion_type: str,
+    covariance_diag: Optional[np.ndarray],
+    covariance: Optional[np.ndarray],
+) -> np.ndarray:
+    x = samples.astype(np.float64, copy=False)
+    c = codebook.astype(np.float64, copy=False)
+    if distortion_type == "mse":
+        x_norm = np.sum(x * x, axis=1, keepdims=True)
+        c_norm = np.sum(c * c, axis=1)
+        return np.maximum(x_norm + c_norm[None, :] - 2.0 * (x @ c.T), 0.0)
+
+    diff = x[:, None, :] - c[None, :, :]
+    if distortion_type == "activation_diag":
+        assert covariance_diag is not None
+        return np.einsum(
+            "bkd,bd,bkd->bk",
+            diff,
+            covariance_diag[group_ids],
+            diff,
+            optimize=True,
+        )
+
+    assert covariance is not None
+    return np.einsum(
+        "bki,bij,bkj->bk",
+        diff,
+        covariance[group_ids],
+        diff,
+        optimize=True,
+    )
+
+
+def assign_codewords(
+    blocks: np.ndarray,
+    codebook: np.ndarray,
+    group_ids: np.ndarray,
+    *,
+    distortion_type: str = "mse",
+    covariance_diag: Optional[np.ndarray] = None,
+    covariance: Optional[np.ndarray] = None,
+    chunk_size: int = 4096,
+) -> Tuple[np.ndarray, np.ndarray]:
+    x = validate_ternary(blocks, "blocks")
+    c = validate_ternary(codebook, "codebook")
+    if x.ndim != 2 or c.ndim != 2 or x.shape[1] != c.shape[1]:
+        raise ValueError(f"incompatible block/codebook shapes: {x.shape}, {c.shape}")
+    groups = np.asarray(group_ids, dtype=np.int32)
+    if groups.shape != (x.shape[0],):
+        raise ValueError("group_ids must have one entry per block")
+    group_count = int(groups.max()) + 1 if groups.size else 0
+    diag, cov = _validate_distortion_inputs(
+        distortion_type,
+        group_count,
+        x.shape[1],
+        covariance_diag,
+        covariance,
+    )
+    indices = np.empty(x.shape[0], dtype=np.int32)
+    errors = np.empty(x.shape[0], dtype=np.float64)
+    effective_chunk = max(1, int(chunk_size))
+    if distortion_type == "activation_full":
+        effective_chunk = min(effective_chunk, 512)
+    for start in range(0, x.shape[0], effective_chunk):
+        end = min(start + effective_chunk, x.shape[0])
+        distances = _distance_matrix(
+            x[start:end],
+            c,
+            groups[start:end],
+            distortion_type,
+            diag,
+            cov,
+        )
+        local = np.argmin(distances, axis=1)
+        indices[start:end] = local
+        errors[start:end] = distances[np.arange(end - start), local]
+    return indices, errors
+
+
+def _sample_training_set(
+    blocks: np.ndarray,
+    group_ids: np.ndarray,
+    max_train_blocks: int,
+    rng: np.random.Generator,
+) -> Tuple[np.ndarray, np.ndarray]:
+    if max_train_blocks <= 0 or blocks.shape[0] <= max_train_blocks:
+        return blocks, group_ids
+    selected = np.sort(
+        rng.choice(blocks.shape[0], size=max_train_blocks, replace=False)
+    )
+    return blocks[selected], group_ids[selected]
+
+
+def _kmeans_plus_plus_init(
+    samples: np.ndarray,
+    group_ids: np.ndarray,
+    k: int,
+    rng: np.random.Generator,
+    distortion_type: str,
+    covariance_diag: Optional[np.ndarray],
+    covariance: Optional[np.ndarray],
+) -> np.ndarray:
+    if samples.shape[0] == 0:
+        raise ValueError("cannot initialize a codebook from zero blocks")
+    pool_limit = min(samples.shape[0], 16384)
+    if samples.shape[0] > pool_limit:
+        pool_idx = np.sort(rng.choice(samples.shape[0], pool_limit, replace=False))
+        pool = samples[pool_idx]
+        pool_groups = group_ids[pool_idx]
+    else:
+        pool = samples
+        pool_groups = group_ids
+
+    unique, first_index = np.unique(pool, axis=0, return_index=True)
+    unique_groups = pool_groups[first_index]
+    target = min(k, unique.shape[0])
+    first = int(rng.integers(0, unique.shape[0]))
+    selected = [first]
+    distances = _distance_matrix(
+        unique,
+        unique[first : first + 1],
+        unique_groups,
+        distortion_type,
+        covariance_diag,
+        covariance,
+    )[:, 0]
+    for _ in range(1, target):
+        weights = np.maximum(distances, 0.0)
+        weights[selected] = 0.0
+        total = float(weights.sum())
+        if total <= 0.0:
+            remaining = np.setdiff1d(
+                np.arange(unique.shape[0], dtype=np.int64),
+                np.asarray(selected, dtype=np.int64),
+                assume_unique=False,
+            )
+            next_index = int(remaining[0])
+        else:
+            next_index = int(rng.choice(unique.shape[0], p=weights / total))
+        selected.append(next_index)
+        new_distance = _distance_matrix(
+            unique,
+            unique[next_index : next_index + 1],
+            unique_groups,
+            distortion_type,
+            covariance_diag,
+            covariance,
+        )[:, 0]
+        distances = np.minimum(distances, new_distance)
+
+    codebook = unique[np.asarray(selected, dtype=np.int64)].astype(np.int8, copy=True)
+    if codebook.shape[0] < k:
+        repeat = np.resize(np.arange(codebook.shape[0]), k - codebook.shape[0])
+        codebook = np.concatenate([codebook, codebook[repeat]], axis=0)
+    return codebook
+
+
+def _update_mse(
+    samples: np.ndarray,
+    indices: np.ndarray,
+    old_codebook: np.ndarray,
+) -> np.ndarray:
+    updated = old_codebook.copy()
+    for code_id in range(old_codebook.shape[0]):
+        assigned = samples[indices == code_id]
+        if assigned.size:
+            updated[code_id] = np.rint(assigned.mean(axis=0)).clip(-1, 1)
+    return updated.astype(np.int8)
+
+
+def _update_activation_diag(
+    samples: np.ndarray,
+    group_ids: np.ndarray,
+    indices: np.ndarray,
+    old_codebook: np.ndarray,
+    covariance_diag: np.ndarray,
+) -> np.ndarray:
+    updated = old_codebook.copy()
+    for code_id in range(old_codebook.shape[0]):
+        mask = indices == code_id
+        if not np.any(mask):
+            continue
+        weights = covariance_diag[group_ids[mask]]
+        denominator = weights.sum(axis=0)
+        numerator = (weights * samples[mask]).sum(axis=0)
+        means = np.divide(
+            numerator,
+            denominator,
+            out=np.zeros_like(numerator),
+            where=denominator > 0.0,
+        )
+        updated[code_id] = np.rint(means).clip(-1, 1)
+    return updated.astype(np.int8)
+
+
+def _update_activation_full(
+    samples: np.ndarray,
+    group_ids: np.ndarray,
+    indices: np.ndarray,
+    old_codebook: np.ndarray,
+    covariance: np.ndarray,
+    coordinate_passes: int = 2,
+) -> np.ndarray:
+    updated = old_codebook.copy().astype(np.int8)
+    candidates = (-1, 0, 1)
+    for code_id in range(old_codebook.shape[0]):
+        mask = indices == code_id
+        if not np.any(mask):
+            continue
+        sigmas = covariance[group_ids[mask]]
+        assigned = samples[mask].astype(np.float64, copy=False)
+        a_matrix = sigmas.sum(axis=0)
+        b_vector = np.einsum("nij,nj->i", sigmas, assigned, optimize=True)
+        code = updated[code_id].astype(np.float64)
+        for _ in range(max(1, coordinate_passes)):
+            changed = False
+            for coord in range(code.shape[0]):
+                best_value = int(code[coord])
+                best_objective = math.inf
+                for candidate in candidates:
+                    trial = code.copy()
+                    trial[coord] = candidate
+                    objective = float(
+                        trial @ a_matrix @ trial - 2.0 * (b_vector @ trial)
+                    )
+                    if objective < best_objective - 1e-12:
+                        best_objective = objective
+                        best_value = candidate
+                if best_value != int(code[coord]):
+                    code[coord] = best_value
+                    changed = True
+            if not changed:
+                break
+        updated[code_id] = code.astype(np.int8)
+    return updated
+
+
+def _compact_codebook(
+    codebook: np.ndarray,
+    indices: np.ndarray,
+) -> Tuple[np.ndarray, np.ndarray]:
+    counts = np.bincount(indices, minlength=codebook.shape[0])
+    active = np.flatnonzero(counts > 0)
+    if active.size == 0:
+        raise AssertionError("VQ assignment produced no active codewords")
+    active_sorted = sorted(
+        active.tolist(),
+        key=lambda code_id: (
+            -int(counts[code_id]),
+            tuple(int(v) for v in codebook[code_id].tolist()),
+            int(code_id),
+        ),
+    )
+    remap = np.full(codebook.shape[0], -1, dtype=np.int32)
+    remap[np.asarray(active_sorted, dtype=np.int32)] = np.arange(
+        len(active_sorted), dtype=np.int32
+    )
+    return codebook[active_sorted].copy(), remap[indices]
+
+
+def fit_ternary_vq(
+    blocks: np.ndarray,
+    group_ids: np.ndarray,
+    k: int,
+    *,
+    distortion_type: str = "mse",
+    covariance_diag: Optional[np.ndarray] = None,
+    covariance: Optional[np.ndarray] = None,
+    seed: int = 20260716,
+    max_iterations: int = 30,
+    max_train_blocks: int = 200_000,
+    chunk_size: int = 4096,
+) -> VQFit:
+    """Train a shared ternary codebook with deterministic discrete updates."""
+    x = validate_ternary(blocks, "blocks")
+    if x.ndim != 2:
+        raise ValueError("blocks must be rank-2")
+    if k <= 0:
+        raise ValueError("k must be positive")
+    groups = np.asarray(group_ids, dtype=np.int32)
+    if groups.shape != (x.shape[0],):
+        raise ValueError("group_ids must have one entry per block")
+    group_count = int(groups.max()) + 1 if groups.size else 0
+    diag, cov = _validate_distortion_inputs(
+        distortion_type,
+        group_count,
+        x.shape[1],
+        covariance_diag,
+        covariance,
+    )
+    rng = np.random.default_rng(seed)
+    train_x, train_groups = _sample_training_set(
+        x, groups, max_train_blocks, rng
+    )
+    codebook = _kmeans_plus_plus_init(
+        train_x,
+        train_groups,
+        k,
+        rng,
+        distortion_type,
+        diag,
+        cov,
+    )
+    history: list[float] = []
+    converged = False
+    iterations = 0
+    previous_indices: Optional[np.ndarray] = None
+    for iteration in range(max(1, max_iterations)):
+        iterations = iteration + 1
+        train_indices, train_error = assign_codewords(
+            train_x,
+            codebook,
+            train_groups,
+            distortion_type=distortion_type,
+            covariance_diag=diag,
+            covariance=cov,
+            chunk_size=chunk_size,
+        )
+        history.append(float(train_error.mean()))
+        counts = np.bincount(train_indices, minlength=codebook.shape[0])
+        dead = np.flatnonzero(counts == 0)
+        if dead.size:
+            hardest = np.argsort(-train_error, kind="stable")
+            used_samples: set[int] = set()
+            for code_id, sample_id in zip(dead.tolist(), hardest.tolist()):
+                if sample_id in used_samples:
+                    continue
+                codebook[code_id] = train_x[sample_id]
+                used_samples.add(sample_id)
+            previous_indices = None
+            continue
+
+        if distortion_type == "mse":
+            updated = _update_mse(train_x, train_indices, codebook)
+        elif distortion_type == "activation_diag":
+            assert diag is not None
+            updated = _update_activation_diag(
+                train_x, train_groups, train_indices, codebook, diag
+            )
+        else:
+            assert cov is not None
+            updated = _update_activation_full(
+                train_x, train_groups, train_indices, codebook, cov
+            )
+
+        unchanged_assignment = (
+            previous_indices is not None
+            and np.array_equal(previous_indices, train_indices)
+        )
+        unchanged_codebook = np.array_equal(updated, codebook)
+        codebook = updated
+        previous_indices = train_indices
+        if unchanged_assignment or unchanged_codebook:
+            converged = True
+            break
+
+    full_indices, full_error = assign_codewords(
+        x,
+        codebook,
+        groups,
+        distortion_type=distortion_type,
+        covariance_diag=diag,
+        covariance=cov,
+        chunk_size=chunk_size,
+    )
+    compact_codebook, compact_indices = _compact_codebook(codebook, full_indices)
+    if compact_codebook.shape[0] != codebook.shape[0]:
+        compact_indices, full_error = assign_codewords(
+            x,
+            compact_codebook,
+            groups,
+            distortion_type=distortion_type,
+            covariance_diag=diag,
+            covariance=cov,
+            chunk_size=chunk_size,
+        )
+    return VQFit(
+        codebook=compact_codebook,
+        indices=compact_indices,
+        block_error=full_error,
+        objective_history=history,
+        requested_k=int(k),
+        active_k=int(compact_codebook.shape[0]),
+        iterations=iterations,
+        converged=converged,
+        distortion_type=distortion_type,
+        seed=int(seed),
+    )
+
+
+def fit_product_ternary_vq(
+    blocks: np.ndarray,
+    group_ids: np.ndarray,
+    subvector_dim: int,
+    k: int,
+    *,
+    seed: int = 20260716,
+    max_iterations: int = 30,
+    max_train_blocks: int = 200_000,
+    chunk_size: int = 4096,
+) -> ProductVQFit:
+    x = validate_ternary(blocks, "blocks")
+    if x.ndim != 2:
+        raise ValueError("blocks must be rank-2")
+    if subvector_dim <= 0 or x.shape[1] % subvector_dim != 0:
+        raise ValueError("subvector_dim must evenly divide the block width")
+    product_count = x.shape[1] // subvector_dim
+    component_fits = []
+    for component in range(product_count):
+        start = component * subvector_dim
+        end = start + subvector_dim
+        component_fits.append(
+            fit_ternary_vq(
+                x[:, start:end],
+                group_ids,
+                k,
+                seed=seed + component * 1_000_003,
+                max_iterations=max_iterations,
+                max_train_blocks=max_train_blocks,
+                chunk_size=chunk_size,
+            )
+        )
+    active_ks = np.asarray(
+        [fit.active_k for fit in component_fits], dtype=np.int32
+    )
+    padded_k = int(active_ks.max())
+    codebooks = np.zeros(
+        (product_count, padded_k, subvector_dim), dtype=np.int8
+    )
+    indices = np.empty((x.shape[0], product_count), dtype=np.int32)
+    errors = np.zeros(x.shape[0], dtype=np.float64)
+    for component, fit in enumerate(component_fits):
+        codebooks[component, : fit.active_k] = fit.codebook
+        indices[:, component] = fit.indices
+        errors += fit.block_error
+    return ProductVQFit(
+        codebooks=codebooks,
+        indices=indices,
+        block_error=errors,
+        component_fits=component_fits,
+        vector_dim=int(x.shape[1]),
+        subvector_dim=int(subvector_dim),
+        product_count=int(product_count),
+        requested_k=int(k),
+        active_ks=active_ks,
+        seed=int(seed),
+    )
+
+
+def reconstruct_product_blocks(
+    codebooks: np.ndarray,
+    indices: np.ndarray,
+    active_ks: np.ndarray,
+    block_shape: Tuple[int, int, int],
+) -> np.ndarray:
+    books = validate_ternary(codebooks, "product codebooks")
+    if books.ndim != 3:
+        raise ValueError("product codebooks must have shape [products,K,subdim]")
+    rows, groups, vector_dim = block_shape
+    product_count, _, subvector_dim = books.shape
+    if vector_dim != product_count * subvector_dim:
+        raise ValueError("product codebooks do not cover the requested vector width")
+    idx = np.asarray(indices, dtype=np.int32).reshape(
+        rows * groups, product_count
+    )
+    active = np.asarray(active_ks, dtype=np.int32)
+    if active.shape != (product_count,):
+        raise ValueError("active_ks must have one entry per product component")
+    reconstructed = np.empty(
+        (rows * groups, product_count, subvector_dim), dtype=np.int8
+    )
+    for component in range(product_count):
+        component_indices = idx[:, component]
+        if component_indices.size and (
+            component_indices.min() < 0
+            or component_indices.max() >= active[component]
+        ):
+            raise ValueError("product index references an inactive codeword")
+        reconstructed[:, component] = books[component, component_indices]
+    return reconstructed.reshape(rows, groups, vector_dim)
+
+
+def reconstruct_product_with_escape(
+    original_blocks: np.ndarray,
+    codebooks: np.ndarray,
+    indices: np.ndarray,
+    active_ks: np.ndarray,
+    escape_mask: np.ndarray,
+) -> np.ndarray:
+    original = validate_ternary(original_blocks, "original_blocks")
+    reconstructed = reconstruct_product_blocks(
+        codebooks, indices, active_ks, original.shape
+    )
+    mask = np.asarray(escape_mask, dtype=bool).reshape(original.shape[:2])
+    reconstructed[mask] = original[mask]
+    return reconstructed
+
+
+def reconstruct_blocks(
+    codebook: np.ndarray,
+    indices: np.ndarray,
+    shape: Tuple[int, int, int],
+) -> np.ndarray:
+    c = validate_ternary(codebook, "codebook")
+    idx = np.asarray(indices, dtype=np.int32)
+    expected = int(np.prod(shape[:2]))
+    if idx.size != expected:
+        raise ValueError(f"index count {idx.size} does not match block shape {shape}")
+    if idx.size and (idx.min() < 0 or idx.max() >= c.shape[0]):
+        raise ValueError("indices reference codewords outside the codebook")
+    return c[idx.reshape(-1)].reshape(shape)
+
+
+def choose_escape_mask(block_error: np.ndarray, fraction: float) -> np.ndarray:
+    errors = np.asarray(block_error, dtype=np.float64).reshape(-1)
+    if not 0.0 <= fraction <= 1.0:
+        raise ValueError("escape fraction must be in [0, 1]")
+    count = int(round(fraction * errors.size))
+    mask = np.zeros(errors.size, dtype=bool)
+    if count:
+        order = np.argsort(-errors, kind="stable")
+        mask[order[:count]] = True
+    return mask
+
+
+def reconstruct_with_escape(
+    original_blocks: np.ndarray,
+    codebook: np.ndarray,
+    indices: np.ndarray,
+    escape_mask: np.ndarray,
+) -> np.ndarray:
+    original = validate_ternary(original_blocks, "original_blocks")
+    reconstructed = reconstruct_blocks(codebook, indices, original.shape)
+    mask = np.asarray(escape_mask, dtype=bool).reshape(original.shape[:2])
+    reconstructed[mask] = original[mask]
+    return reconstructed
+
+
+def entropy_bits(indices: np.ndarray) -> float:
+    idx = np.asarray(indices).reshape(-1)
+    if idx.size == 0:
+        return 0.0
+    _, counts = np.unique(idx, return_counts=True)
+    probabilities = counts.astype(np.float64) / float(idx.size)
+    return float(-np.sum(probabilities * np.log2(probabilities)))
+
+
+def _ceil_log2(cardinality: int) -> int:
+    return 0 if cardinality <= 1 else int(math.ceil(math.log2(cardinality)))
+
+
+def rate_accounting(
+    indices: np.ndarray,
+    codebook: np.ndarray,
+    layout: BlockLayout,
+    *,
+    escape_mask: Optional[np.ndarray] = None,
+    raw_trit_bits: float = LOG2_TRIT,
+) -> Dict[str, float]:
+    """Report ideal fixed/entropy rates and a decodable group-local palette rate."""
+    c = validate_ternary(codebook, "codebook")
+    idx = np.asarray(indices, dtype=np.int32).reshape(layout.rows, layout.group_count)
+    if escape_mask is None:
+        escapes = np.zeros_like(idx, dtype=bool)
+        escape_enabled = False
+    else:
+        escapes = np.asarray(escape_mask, dtype=bool).reshape(idx.shape)
+        escape_enabled = True
+    total_weights = layout.rows * layout.cols
+    if total_weights <= 0:
+        raise ValueError("rate accounting requires a non-empty matrix")
+    active_k = int(c.shape[0])
+    global_id_width = _ceil_log2(active_k)
+    codebook_bits = float(active_k * layout.vector_dim) * LOG2_TRIT
+    nonescape_values = idx[~escapes]
+    fixed_index_bits = float(nonescape_values.size * global_id_width)
+    global_entropy = entropy_bits(nonescape_values)
+    entropy_index_bits = float(nonescape_values.size) * global_entropy
+
+    local_index_bits = 0.0
+    palette_map_bits = 0.0
+    local_palette_sizes = []
+    raw_escape_bits = 0.0
+    for group in range(layout.group_count):
+        keep = ~escapes[:, group]
+        local_values = idx[keep, group]
+        unique_count = int(np.unique(local_values).size) if local_values.size else 0
+        local_palette_sizes.append(unique_count)
+        local_index_bits += float(local_values.size * _ceil_log2(unique_count))
+        palette_map_bits += float(unique_count * global_id_width)
+        escaped_count = int(np.count_nonzero(escapes[:, group]))
+        raw_escape_bits += (
+            float(escaped_count * int(layout.valid_dims[group])) * raw_trit_bits
+        )
+
+    escape_bitmap_bits = float(idx.size) if escape_enabled else 0.0
+    # Header plus one U_g field per group. Escape counts are derivable from the bitmap.
+    header_bits = 4.0 * 32.0
+    group_size_field_width = _ceil_log2(layout.rows + 1)
+    metadata_bits = header_bits + float(layout.group_count * group_size_field_width)
+    local_total = (
+        codebook_bits
+        + local_index_bits
+        + palette_map_bits
+        + escape_bitmap_bits
+        + raw_escape_bits
+        + metadata_bits
+    )
+    fixed_total = (
+        codebook_bits + fixed_index_bits + escape_bitmap_bits + raw_escape_bits
+    )
+    entropy_total = (
+        codebook_bits + entropy_index_bits + escape_bitmap_bits + raw_escape_bits
+    )
+    palette_array = np.asarray(local_palette_sizes, dtype=np.float64)
+    return {
+        "requested_matrix_weights": float(total_weights),
+        "active_k": float(active_k),
+        "global_index_width_bits": float(global_id_width),
+        "global_index_entropy_bits": global_entropy,
+        "codebook_bits": codebook_bits,
+        "codebook_bpw": codebook_bits / total_weights,
+        "codebook_2bit_packed_bpw": (
+            float(active_k * layout.vector_dim * 2) / total_weights
+        ),
+        "fixed_index_bits": fixed_index_bits,
+        "fixed_bpw": fixed_total / total_weights,
+        "entropy_index_bits": entropy_index_bits,
+        "entropy_bpw": entropy_total / total_weights,
+        "local_index_bits": local_index_bits,
+        "palette_map_bits": palette_map_bits,
+        "escape_bitmap_bits": escape_bitmap_bits,
+        "raw_escape_bits": raw_escape_bits,
+        "metadata_bits": metadata_bits,
+        "local_palette_bpw_formula": (
+            codebook_bits + local_index_bits + palette_map_bits
+        )
+        / total_weights,
+        "practical_bpw": local_total / total_weights,
+        "escape_fraction": float(np.mean(escapes)),
+        "avg_local_palette": float(palette_array.mean()) if palette_array.size else 0.0,
+        "median_local_palette": (
+            float(np.median(palette_array)) if palette_array.size else 0.0
+        ),
+        "max_local_palette": float(palette_array.max()) if palette_array.size else 0.0,
+        "dead_codewords": float(
+            active_k - np.unique(nonescape_values).size if nonescape_values.size else active_k
+        ),
+    }
+
+
+def product_rate_accounting(
+    indices: np.ndarray,
+    codebooks: np.ndarray,
+    active_ks: np.ndarray,
+    layout: BlockLayout,
+    *,
+    escape_mask: Optional[np.ndarray] = None,
+    raw_trit_bits: float = LOG2_TRIT,
+) -> Dict[str, float]:
+    books = validate_ternary(codebooks, "product codebooks")
+    if books.ndim != 3:
+        raise ValueError("product codebooks must have shape [products,K,subdim]")
+    product_count, _, subvector_dim = books.shape
+    if product_count * subvector_dim != layout.vector_dim:
+        raise ValueError("product codebook width does not match the block layout")
+    active = np.asarray(active_ks, dtype=np.int32)
+    if active.shape != (product_count,):
+        raise ValueError("active_ks must have one entry per product component")
+    idx = np.asarray(indices, dtype=np.int32).reshape(
+        layout.rows, layout.group_count, product_count
+    )
+    if escape_mask is None:
+        escapes = np.zeros((layout.rows, layout.group_count), dtype=bool)
+        escape_enabled = False
+    else:
+        escapes = np.asarray(escape_mask, dtype=bool).reshape(
+            layout.rows, layout.group_count
+        )
+        escape_enabled = True
+    total_weights = layout.rows * layout.cols
+    if total_weights <= 0:
+        raise ValueError("rate accounting requires a non-empty matrix")
+
+    codebook_bits = float(np.sum(active) * subvector_dim) * LOG2_TRIT
+    codebook_2bit = float(np.sum(active) * subvector_dim * 2)
+    fixed_index_bits = 0.0
+    entropy_index_bits = 0.0
+    entropy_values = []
+    local_index_bits = 0.0
+    palette_map_bits = 0.0
+    palette_sizes = []
+    keep_flat = (~escapes).reshape(-1)
+    flat_idx = idx.reshape(-1, product_count)
+    for component in range(product_count):
+        width = _ceil_log2(int(active[component]))
+        values = flat_idx[keep_flat, component]
+        component_entropy = entropy_bits(values)
+        entropy_values.append(component_entropy)
+        fixed_index_bits += float(values.size * width)
+        entropy_index_bits += float(values.size) * component_entropy
+        for group in range(layout.group_count):
+            keep = ~escapes[:, group]
+            local_values = idx[keep, group, component]
+            unique_count = (
+                int(np.unique(local_values).size) if local_values.size else 0
+            )
+            palette_sizes.append(unique_count)
+            local_index_bits += float(
+                local_values.size * _ceil_log2(unique_count)
+            )
+            palette_map_bits += float(unique_count * width)
+
+    raw_escape_bits = 0.0
+    for group in range(layout.group_count):
+        raw_escape_bits += (
+            float(np.count_nonzero(escapes[:, group]))
+            * int(layout.valid_dims[group])
+            * raw_trit_bits
+        )
+    escape_bitmap_bits = (
+        float(layout.rows * layout.group_count) if escape_enabled else 0.0
+    )
+    header_bits = 6.0 * 32.0
+    metadata_bits = header_bits + float(
+        layout.group_count * _ceil_log2(layout.rows + 1)
+    )
+    fixed_total = (
+        codebook_bits + fixed_index_bits + escape_bitmap_bits + raw_escape_bits
+    )
+    entropy_total = (
+        codebook_bits + entropy_index_bits + escape_bitmap_bits + raw_escape_bits
+    )
+    local_total = (
+        codebook_bits
+        + local_index_bits
+        + palette_map_bits
+        + escape_bitmap_bits
+        + raw_escape_bits
+        + metadata_bits
+    )
+    palette_array = np.asarray(palette_sizes, dtype=np.float64)
+    return {
+        "requested_matrix_weights": float(total_weights),
+        "product_count": float(product_count),
+        "subvector_dim": float(subvector_dim),
+        "active_k": float(np.max(active)),
+        "active_k_sum": float(np.sum(active)),
+        "global_index_width_bits": float(
+            sum(_ceil_log2(int(value)) for value in active)
+        ),
+        "global_index_entropy_bits": float(sum(entropy_values)),
+        "codebook_bits": codebook_bits,
+        "codebook_bpw": codebook_bits / total_weights,
+        "codebook_2bit_packed_bpw": codebook_2bit / total_weights,
+        "fixed_index_bits": fixed_index_bits,
+        "fixed_bpw": fixed_total / total_weights,
+        "entropy_index_bits": entropy_index_bits,
+        "entropy_bpw": entropy_total / total_weights,
+        "local_index_bits": local_index_bits,
+        "palette_map_bits": palette_map_bits,
+        "escape_bitmap_bits": escape_bitmap_bits,
+        "raw_escape_bits": raw_escape_bits,
+        "metadata_bits": metadata_bits,
+        "local_palette_bpw_formula": (
+            codebook_bits + local_index_bits + palette_map_bits
+        )
+        / total_weights,
+        "practical_bpw": local_total / total_weights,
+        "escape_fraction": float(np.mean(escapes)),
+        "avg_local_palette": float(palette_array.mean()) if palette_array.size else 0.0,
+        "median_local_palette": (
+            float(np.median(palette_array)) if palette_array.size else 0.0
+        ),
+        "max_local_palette": float(palette_array.max()) if palette_array.size else 0.0,
+        "dead_codewords": 0.0,
+    }
+
+
+def reconstruction_metrics(
+    original: np.ndarray,
+    reconstructed: np.ndarray,
+    *,
+    activations: Optional[np.ndarray] = None,
+) -> Dict[str, float]:
+    w = validate_ternary(original, "original")
+    w_hat = validate_ternary(reconstructed, "reconstructed")
+    if w.shape != w_hat.shape:
+        raise ValueError("original and reconstructed weights must have the same shape")
+    difference = w_hat.astype(np.float64) - w.astype(np.float64)
+    metrics: Dict[str, float] = {
+        "weight_mse": float(np.mean(difference * difference)),
+        "weight_mae": float(np.mean(np.abs(difference))),
+        "weight_exact_fraction": float(np.mean(difference == 0.0)),
+    }
+    if activations is None:
+        return metrics
+    x = np.asarray(activations, dtype=np.float64)
+    if x.ndim != 2 or x.shape[1] != w.shape[1]:
+        raise ValueError(
+            f"activations must have shape [samples,{w.shape[1]}], got {x.shape}"
+        )
+    y = x @ w.astype(np.float64).T
+    y_hat = x @ w_hat.astype(np.float64).T
+    error = y_hat - y
+    denominator = float(np.sum(y * y))
+    metrics["output_nmse"] = (
+        float(np.sum(error * error) / denominator) if denominator > 0.0 else 0.0
+    )
+    flat_y = y.reshape(-1)
+    flat_hat = y_hat.reshape(-1)
+    norm_product = float(np.linalg.norm(flat_y) * np.linalg.norm(flat_hat))
+    metrics["output_cosine"] = (
+        float(np.dot(flat_y, flat_hat) / norm_product)
+        if norm_product > 0.0
+        else 1.0
+    )
+    metrics["output_max_abs_error"] = float(np.max(np.abs(error)))
+    return metrics
+
+
+def covariance_from_activations(
+    activations: np.ndarray,
+    vector_dim: int,
+    *,
+    diagonal_only: bool = False,
+    epsilon: float = 1e-8,
+) -> np.ndarray:
+    x = np.asarray(activations, dtype=np.float64)
+    if x.ndim != 2:
+        raise ValueError("activations must be rank-2 [samples, columns]")
+    samples, cols = x.shape
+    groups = (cols + vector_dim - 1) // vector_dim
+    padded = np.zeros((samples, groups * vector_dim), dtype=np.float64)
+    padded[:, :cols] = x
+    grouped = padded.reshape(samples, groups, vector_dim)
+    if diagonal_only:
+        return np.mean(grouped * grouped, axis=0) + epsilon
+    covariance = np.einsum("sgi,sgj->gij", grouped, grouped, optimize=True)
+    covariance /= max(1, samples)
+    covariance += np.eye(vector_dim, dtype=np.float64)[None, :, :] * epsilon
+    return covariance
+
+
+def pareto_front(
+    rows: Sequence[Mapping[str, object]],
+    *,
+    rate_key: str,
+    distortion_key: str,
+) -> list[Mapping[str, object]]:
+    valid = [
+        row
+        for row in rows
+        if math.isfinite(float(row[rate_key]))
+        and math.isfinite(float(row[distortion_key]))
+    ]
+    ordered = sorted(
+        valid,
+        key=lambda row: (float(row[rate_key]), float(row[distortion_key])),
+    )
+    front: list[Mapping[str, object]] = []
+    best_distortion = math.inf
+    for row in ordered:
+        distortion = float(row[distortion_key])
+        if distortion < best_distortion - 1e-15:
+            front.append(row)
+            best_distortion = distortion
+    return front
