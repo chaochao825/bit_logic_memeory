@@ -40,9 +40,11 @@ Complete public command lines are in
   8, so broad learned exact-segment redundancy is not supported.
 - Signed CSE reduces the FA-equivalent structural proxy by `37.84%` to
   `42.61%`, depending on tile size.
-- Standard-cell Signed CSE average deltas:
-  - tile 8: area `-5.56%`, delay `+11.97%`, power `-11.45%`;
-  - tile 16: area `-3.60%`, delay `+9.83%`, power `-11.36%`.
+- Standard-cell Signed CSE average changes:
+  - tile 8: mapped area grows `5.56%`, delay improves `11.97%`, and
+    vectorless power grows `11.45%`;
+  - tile 16: mapped area grows `3.60%`, delay improves `9.83%`, and
+    vectorless power grows `11.36%`.
 - The real `1x2560` Direct row maps to `22,794` cells,
   `29,892.744` library area units, `1.704 ns`, and `7.120 mW`
   vectorless power.
