@@ -1,5 +1,68 @@
 # GitHub Sync Release Review
 
+## 2026-07-18 Consolidation Review
+
+### Status
+
+**PASS - no release-blocking issue remains.**
+
+The task's single Review Agent independently audited the checked-in evidence,
+then reviewed the final documentation diff. It confirmed the method lineage,
+key aggregates, warning/waiver states, and claim boundaries without editing
+the repository.
+
+### Major Issues
+
+None.
+
+### Minor Issues
+
+None remain after revision.
+
+### Resolved Findings
+
+- Distinguished raw segment `reuse_ratio` from
+  `nonzero_weighted_reuse`; the tile-8 shuffle-null median is reported as
+  `Z=0.9704`.
+- Replaced the stale `Current` labels on stage-specific Signed-CSE reports and
+  added a repository-wide method/result overview.
+- Preserved `PASS_WITH_WAIVER` for all 11 hierarchical-VQ DC rows and `WARN`
+  for the five runtime-scalar DC comparison rows.
+- Relabeled the selected perplexity evidence as single-projection model-level
+  evaluation rather than an all-layer end-to-end deployment.
+- Corrected the publication statement: original checkpoints and training
+  payloads are absent, while generated source and RTL intentionally retain
+  selected fixed ternary codebooks and weight crops.
+- Documented the `inf`/`nan` sentinel semantics in the three affected
+  machine-readable tables.
+- Sanitized private server paths from the edited entry-point documentation and
+  made the cross-stage overview links clickable.
+- Corrected the regression count to 123 discovered tests: 122 PASS and one
+  environment-dependent SKIP.
+
+### Checks Performed
+
+- Hardware/VQ and streaming Python suites: 123 discovered, 122 PASS, 1 SKIP.
+- `git diff --check`: PASS.
+- Local Markdown link validation: PASS.
+- Machine-readable assertions for initial q-proj tile-8 reuse, strict reuse
+  aggregates, 2,218/2,400 VQ rate rows, and zero VQ joint passes: PASS.
+- Credential/private-key scan over the release tree: no match.
+- Edited entry documents contain no private server IP or `/home/<user>` path.
+- Largest tracked file is the pre-existing
+  `results/legacy_shared_decoder/per_block.csv` at 17.94 MiB, below GitHub's
+  per-file hard limit; no new large artifact is introduced.
+
+### Recommended Next Step
+
+Commit the documentation-only consolidation, push its review branch, and
+fast-forward `main` so the default GitHub view exposes the complete linear
+method history.
+
+---
+
+*The sections below preserve the historical first-publication review.*
+
 ## Status
 
 **PASS - no release-blocking issue remains.**

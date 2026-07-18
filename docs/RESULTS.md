@@ -1,4 +1,7 @@
-# Current Results
+# Exact Hardwire and Signed CSE Results
+
+This document covers the exact-hardwire/Signed-CSE stage. See the
+[repository-wide current status](../CURRENT_METHODS_AND_RESULTS.md).
 
 ## 1. Evidence Scope
 

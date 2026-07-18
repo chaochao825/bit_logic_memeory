@@ -1,4 +1,8 @@
-# DLG-CIM Current Summary
+# DLG-CIM Exact Hardwire and Signed CSE Summary
+
+This retained filename summarizes the exact-hardwire/Signed-CSE stage. For the
+cross-stage current status, see
+[Current Methods and Results](CURRENT_METHODS_AND_RESULTS.md).
 
 ## 1. Commands Used
 

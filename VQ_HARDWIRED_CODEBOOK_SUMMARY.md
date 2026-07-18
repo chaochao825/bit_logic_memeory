@@ -40,7 +40,8 @@ Complete command lines are in
 - Best below `1.2 bpw`: `1.120673 bpw`, output NMSE `0.028842`.
 - Activation-aware VQ wins all 384 matched comparisons, with median output
   NMSE reduction `54.23%`.
-- Selected perplexity increases range from `5.82%` to `23.68%`.
+- Selected single-projection model-level perplexity increases range from
+  `5.82%` to `23.68%`.
 - VCS passes 34,304 four-state comparisons with zero mismatch.
 - At `d=16,K=64,R=128`, VQ area is `50,329.06` versus scalar
   `66,755.18`: VQ is 24.61% smaller with 0.45% more delay.
@@ -53,7 +54,9 @@ Complete command lines are in
 Ternary and artifact integrity:        PASS
 Practical rate accounting:             PASS
 Python/Chisel/VCS functionality:       PASS
-Yosys and DC synthesizability:         PASS
+Yosys generic mappings:                PASS
+DC codebook engines:                   PASS
+DC runtime-scalar comparison rows:     WARN (unresolved LINT-1)
 High-reuse d16 hardware opportunity:   Positive
 Model-quality gate:                    FAIL
 Overall research claim:                NO-GO

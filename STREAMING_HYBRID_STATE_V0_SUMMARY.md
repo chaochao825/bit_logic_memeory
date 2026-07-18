@@ -3,22 +3,22 @@
 ## Command
 
 ```bash
-PYTHONPATH=. /home/wangmeiqi/anaconda3/envs/Qwen3/bin/python \
+PYTHONPATH=. python \
   -m streaming_hybrid_state.evaluate \
-  --root /home/spco/online_video_state_decomposition/remote_results/clip_stratified_20260717 \
-  --out-dir /home/spco/online_video_state_decomposition/streaming_hybrid_state_v0/formal_results_final_20260717 \
+  --root <frozen-hidden-corpus> \
+  --out-dir <output-dir> \
   --layers 15,22 \
   --max-train-samples 8000 \
   --kmeans-iterations 6
 
-PYTHONPATH=. /home/wangmeiqi/anaconda3/envs/Qwen3/bin/python \
+PYTHONPATH=. python \
   -m streaming_hybrid_state.analyze \
-  --results-dir /home/spco/online_video_state_decomposition/streaming_hybrid_state_v0/formal_results_final_20260717
+  --results-dir <output-dir>
 
-PYTHONPATH=. /home/wangmeiqi/anaconda3/envs/Qwen3/bin/python \
+PYTHONPATH=. python \
   -m streaming_hybrid_state.review \
-  --results-dir /home/spco/online_video_state_decomposition/streaming_hybrid_state_v0/formal_results_final_20260717 \
-  --source-root /home/spco/online_video_state_decomposition/streaming_hybrid_state_v0
+  --results-dir <output-dir> \
+  --source-root .
 ```
 
 ## Data

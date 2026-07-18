@@ -105,7 +105,7 @@ For the 600 no-escape artifacts, ideal entropy saves an average of
 `0.16930`. Local palettes are worse on average: mean delta `+0.08913 bpw`,
 median `+0.03879`, with a best case of only `-0.01217 bpw`.
 
-## 4. End-To-End Perplexity
+## 4. Single-Projection Model-Level Perplexity
 
 Selected single-projection substitutions were evaluated on C4 and WikiText-2
 using 8 sequences of length 2,048.

@@ -21,9 +21,25 @@ arithmetic. Signed common-subexpression elimination (CSE) shares exact
 `x_i + x_j` and `x_i - x_j` terms across codewords. Runtime data contains VQ
 indices, not scalar ternary weights.
 
+For a single cross-stage view of the direct hardwired, pair-fusion, Signed
+CSE, VQ, hierarchical VQ, and streaming side experiments, see
+[Current Methods and Results](CURRENT_METHODS_AND_RESULTS.md). It records the
+metric definitions and claim boundaries used below.
+
+## Research Progression
+
+| Stage | Functional result | Scientific or hardware result |
+|---|---|---|
+| Shared decoder + residual | Audited | Negative at aggregate `1.58 bpw` gate |
+| Direct hardwire + K=2 COPY/NEG | PASS | Small-tile local reuse only; broad reuse Negative |
+| Exact Signed CSE | PASS | Structural Positive; mapped QoR Mixed |
+| Hardwired ternary VQ | PASS | High-reuse amortization Conditional Positive; quality NO-GO |
+| Hierarchical VQ V2 | PASS | Task-aware trend Positive; joint result Negative |
+| Streaming hybrid state V0 | Component checks PASS | Separate side study; Mixed/Negative |
+
 ## Hierarchical VQ V2
 
-The latest branch adds a task-aware hierarchy:
+A later mainline stage adds a task-aware hierarchy:
 
 ```text
 global ternary codebook
@@ -38,8 +54,9 @@ scientific result is still a joint Negative: no approximate row reaches both
 `description_bpw < 1.58` and `output_nmse < 1e-3`.
 
 Python and Chisel/CIRCT fixed-model RTL both pass independent VCS
-testbenches. Eleven controlled Design Compiler runs pass their health gates;
-mapped area/latency results are Mixed and remain pre-layout estimates.
+testbenches. All 11 controlled Design Compiler rows are
+`PASS_WITH_WAIVER`; 10 carry the documented minimum-capacitance waiver.
+Mapped area/latency results are Mixed and remain pre-layout estimates.
 
 ## Current Verdict
 
@@ -52,16 +69,17 @@ VQ models do not pass the joint model-quality gate.
 | Complete rate accounting | PASS |
 | Configurations below `1.2 bit/weight` | 2,218 / 2,400 |
 | Joint `bpw < 1.2` and output `NMSE < 1e-3` | 0 / 2,400 |
-| Selected end-to-end perplexity gate | FAIL |
+| Selected single-projection model-level perplexity gate | FAIL |
 | Python-generated RTL mapping reconstruction | PASS |
 | Python + Chisel VCS validation | PASS, 34,304 comparisons |
 | Yosys generic mapping | PASS, 7 / 7 designs |
 | Design Compiler codebook engines | PASS, 9 / 9 |
+| Design Compiler scalar comparison rows | WARN, 5 / 5 (`LINT-1`) |
 | Integrated VQ tile area break-even | Conditional Positive at high reuse |
 | V2 fair task-aware NMSE wins | 38 / 48 approximate pairs |
 | V2 joint `bpw < 1.58`, `NMSE < 1e-3` | 0 / 48 |
 | V2 Python + Chisel VCS | PASS, 3 / 3 runs |
-| V2 controlled Design Compiler runs | PASS, 11 / 11 |
+| V2 controlled Design Compiler runs | `PASS_WITH_WAIVER`, 11 / 11 |
 | Overall VQ + hardwired codebook GO | NO-GO |
 
 The best evaluated point below `1.2 bpw` is activation-aware `d=8, K=64`
@@ -163,12 +181,17 @@ under [`rtl/`](rtl), and self-checking testbenches under [`sim/`](sim).
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py"
+python -m unittest discover -s streaming_hybrid_state/tests -p "test_*.py"
 ```
 
-The current regression has 110 passing tests and one environment-dependent
-skip. Model checkpoints, trained artifact payloads, private EDA libraries,
-credentials, build caches, simulator logs, and archived netlists are not
-published.
+The current regressions discover 123 tests: 122 pass and one is
+environment-dependent and skipped (110 total in the hardware/VQ suite, plus
+13 streaming-state tests).
+Original model checkpoints, training `.npz` payloads, activations, private EDA
+libraries, credentials, build caches, simulator logs, and archived netlists
+are not published. Generated Chisel/SystemVerilog intentionally contains the
+selected fixed ternary codebooks and weight crops needed to audit the hardware;
+their redistribution remains subject to the upstream model terms.
 
 ## Historical Context
 
