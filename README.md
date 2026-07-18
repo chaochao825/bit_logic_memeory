@@ -184,9 +184,10 @@ python -m unittest discover -s tests -p "test_*.py"
 python -m unittest discover -s streaming_hybrid_state/tests -p "test_*.py"
 ```
 
-The current regressions discover 123 tests: 122 pass and one is
-environment-dependent and skipped (110 total in the hardware/VQ suite, plus
-13 streaming-state tests).
+The current regressions discover 123 tests (110 in the hardware/VQ suite and
+13 streaming-state tests). All 123 pass in the release verification
+environment; environments without the optional dependency may report 122
+passes and one environment-dependent skip.
 Original model checkpoints, training `.npz` payloads, activations, private EDA
 libraries, credentials, build caches, simulator logs, and archived netlists
 are not published. Generated Chisel/SystemVerilog intentionally contains the
