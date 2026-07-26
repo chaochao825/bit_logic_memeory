@@ -1,0 +1,20 @@
+{
+  "calibration_samples": 256,
+  "case_count": 6,
+  "factor_bits": 8,
+  "hardware_gate_status": "PENDING_SYNTHESIS",
+  "low_ranks": [],
+  "nmse_limit": 0.001,
+  "rate_limit": 1.58,
+  "residual_fractions": [
+    0.0,
+    0.0025,
+    0.005,
+    0.0075,
+    0.01,
+    0.0125,
+    1.0
+  ],
+  "selection_uses_heldout": false,
+  "training_manifest": "external://remote210/bit_logic_memory/work/synthesis_calibrated_vq_v3/training_crop.csv"
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "archive": "external://eda-archive/20260727-000900-169-syn-ChiselHvqDirect_v4_k_r32_g152_f224a22a-compile_ultra-areanone",
+    "area_constraint_mode": "none",
+    "clock_period_ns": 6.0,
+    "compile_command_executed": "compile_ultra -no_autoungroup",
+    "compile_effort": "default",
+    "compile_mode": "compile_ultra",
+    "compile_mode_executed": "compile_ultra",
+    "compile_mode_requested": "compile_ultra",
+    "compile_mode_verified": true,
+    "duration_seconds": 246.062,
+    "fallback_blocks": 89,
+    "generator": "chisel-7.11.0",
+    "groups": 8,
+    "hardwired_blocks": 39,
+    "profile": "169",
+    "projection": "k_proj",
+    "representation": "direct_hardwired_ternary",
+    "reset_style": "synchronous_active_low",
+    "residual_coefficients": 47,
+    "role": "direct",
+    "rows": 16,
+    "run_id": "20260727-000900-169-syn-ChiselHvqDirect_v4_k_r32_g152_f224a22a-compile_ultra-areanone",
+    "source_closure": "synthesis_calibrated_vq_v4/k_proj/ChiselHvqDirect_v4_k_r32_g152_f224a22a.sv",
+    "status": "ARCHIVED",
+    "top_module": "ChiselHvqDirect_v4_k_r32_g152_f224a22a",
+    "vector_dim": 16,
+    "wrapper_returncode": 0,
+    "wrapper_timed_out": false
+  }
+]

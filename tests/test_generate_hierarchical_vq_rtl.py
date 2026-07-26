@@ -113,6 +113,40 @@ class GenerateHierarchicalVqRtlTest(unittest.TestCase):
         self.assertIn("HYBRID_MISMATCH", testbench)
         self.assertIn("$fatal(1)", testbench)
 
+    def test_generated_testbench_checks_optional_exact_residual_top(self) -> None:
+        reconstructed = hvq.reconstruct_hybrid_blocks(self.blocks, self.plan)
+        testbench = rtl.generate_testbench(
+            "tb_test",
+            "direct_test",
+            "hybrid_test",
+            self.blocks,
+            reconstructed,
+            exact_residual_module="exact_residual_test",
+            exact_residual_blocks=self.blocks,
+            x_width=8,
+            acc_width=16,
+            random_count=2,
+            seed=5,
+        )
+        self.assertIn("exact_residual_test u_exact_residual", testbench)
+        self.assertIn("EXACT_RESIDUAL_MISMATCH", testbench)
+        self.assertIn("exact_residual_valid !== 1'b1", testbench)
+        self.assertIn("exact_residual_valid !== 1'b0", testbench)
+
+    def test_exact_residual_testbench_arguments_must_be_paired(self) -> None:
+        reconstructed = hvq.reconstruct_hybrid_blocks(self.blocks, self.plan)
+        with self.assertRaisesRegex(ValueError, "both be provided"):
+            rtl.generate_testbench(
+                "tb_test",
+                "direct_test",
+                "hybrid_test",
+                self.blocks,
+                reconstructed,
+                exact_residual_module="exact_residual_test",
+                x_width=8,
+                acc_width=16,
+            )
+
     def test_crop_compacts_unused_head_entries(self) -> None:
         expanded = hvq.HardwiredHybridPlan(
             **{
@@ -131,6 +165,33 @@ class GenerateHierarchicalVqRtlTest(unittest.TestCase):
         )
         self.assertEqual(cropped.global_head_codebook.shape, (1, 4))
         self.assertEqual(cropped.route_kind.shape, (2, 1))
+
+    def test_crop_offsets_preserve_routes_clusters_and_fallback(self) -> None:
+        cropped = rtl.compact_plan_for_crop(
+            self.plan,
+            self.blocks,
+            rows=1,
+            groups=1,
+            row_start=0,
+            group_start=1,
+        )
+        self.assertEqual(cropped.route_kind.shape, (1, 1))
+        self.assertEqual(
+            int(cropped.route_kind[0, 0]), int(self.plan.route_kind[0, 1])
+        )
+        np.testing.assert_array_equal(
+            cropped.fallback_blocks[0, 0], self.blocks[0, 1]
+        )
+
+    def test_crop_rejects_out_of_bounds_offsets(self) -> None:
+        with self.assertRaisesRegex(ValueError, "beyond"):
+            rtl.compact_plan_for_crop(
+                self.plan,
+                self.blocks,
+                rows=2,
+                groups=2,
+                row_start=1,
+            )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,18 @@
+{
+  "dc_exact_area_delta": {
+    "scope": "pre_layout_design_compiler_standard_cell_area",
+    "source": "results/synthesis_calibrated_vq_v4/hardware/dc_optimizer_audit.csv"
+  },
+  "low_rank_vs_sparse": {
+    "scope": "measured_sparse_stream_delta_vs_analytical_low_rank_factor_payload",
+    "source": "results/synthesis_calibrated_vq_v4/low_rank_cross_projection/low_rank_vs_sparse_summary.csv"
+  },
+  "rate_quality_complete_stream": {
+    "scope": "measured_complete_stream_and_selection_output; one marked final-test point",
+    "source": "results/synthesis_calibrated_vq_v4/cross_projection/*/sparse_residual_sweep.csv"
+  },
+  "window_reuse_opportunity": {
+    "scope": "structural_proxy_not_synthesis_ppa",
+    "source": "results/synthesis_calibrated_vq_v4/hardware_window_scan/window_scan_summary.csv"
+  }
+}

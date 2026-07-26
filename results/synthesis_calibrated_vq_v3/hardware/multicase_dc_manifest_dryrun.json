@@ -1,0 +1,28 @@
+[
+  {
+    "archive": "",
+    "area_constraint_mode": "none",
+    "clock_period_ns": 6.0,
+    "compile_effort": "default",
+    "compile_mode": "compile",
+    "duration_seconds": 0.285,
+    "fallback_blocks": 73,
+    "generator": "chisel-7.11.0",
+    "groups": 8,
+    "hardwired_blocks": 55,
+    "profile": "169",
+    "projection": "k_proj",
+    "representation": "direct_hardwired_ternary",
+    "reset_style": "synchronous_active_low",
+    "residual_coefficients": 18,
+    "role": "direct",
+    "rows": 16,
+    "run_id": "",
+    "source_closure": "synthesis_calibrated_vq_v3/k_proj/ChiselHvqDirect_l0_k_proj_d16_r16_g8_h27_e0_125_m00f55099_1ec98343.sv",
+    "status": "PRINT_ONLY",
+    "top_module": "ChiselHvqDirect_l0_k_proj_d16_r16_g8_h27_e0_125_m00f55099_1ec98343",
+    "vector_dim": 16,
+    "wrapper_returncode": 0,
+    "wrapper_timed_out": false
+  }
+]

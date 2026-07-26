@@ -127,19 +127,43 @@ def parse_warning_ids(text: str) -> list[str]:
     )
 
 
-def is_known_min_capacitance_waiver(text: str) -> bool:
-    """Recognize the single dont_touch zero-load artifact from this flow."""
-    if len(re.findall(r"\(VIOLATED\)", text)) != 1:
-        return False
-    if "min_capacitance" not in text:
-        return False
-    return bool(
-        re.search(
-            r"^\s*\S+\s+\(dont_touch\)\s+"
-            r"0\.000100\s+0\.000000\s+-0\.000100\s+\(VIOLATED\)\s*$",
+def count_warning_id(text: str, warning_id: str) -> int:
+    return len(
+        re.findall(
+            rf"^(?:Warning|Information):.*\({re.escape(warning_id)}\)",
             text,
             flags=re.MULTILINE,
         )
+    )
+
+
+def is_known_min_capacitance_waiver(text: str) -> bool:
+    """Recognize only dont_touch zero-load min-capacitance artifacts."""
+    violation_count = len(re.findall(r"\(VIOLATED\)", text))
+    if violation_count == 0:
+        return False
+    if "min_capacitance" not in text:
+        return False
+    known = re.findall(
+        r"^\s*\S+\s+\(dont_touch\)\s+"
+        r"0\.000100\s+0\.000000\s+-0\.000100\s+\(VIOLATED\)\s*$",
+        text,
+        flags=re.MULTILINE,
+    )
+    return len(known) == violation_count
+
+
+def drc_constraints_clean_or_waived(
+    drc_count: int,
+    violation_lines: int,
+    constraint_text: str,
+) -> bool:
+    if drc_count == 0 and violation_lines == 0:
+        return True
+    return (
+        drc_count > 0
+        and drc_count == violation_lines
+        and is_known_min_capacitance_waiver(constraint_text)
     )
 
 
@@ -167,6 +191,13 @@ def _write_csv(
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
+
+
+def synthesis_artifact_root(run_dir: Path) -> Path:
+    wrapped = run_dir / "remote_bundle" / "stages" / "syn" / "artifacts"
+    if wrapped.is_dir():
+        return wrapped
+    return run_dir / "stages" / "syn" / "artifacts"
 
 
 def collect_run(
@@ -222,9 +253,7 @@ def collect_run(
             "total_registers": analysis.get("total_registers", ""),
         }
     )
-    artifact_root = (
-        run_dir / "remote_bundle" / "stages" / "syn" / "artifacts"
-    )
+    artifact_root = synthesis_artifact_root(run_dir)
     report_dir = artifact_root / "report"
     row.update(parse_qor(_read(report_dir / "report_qor.rpt")))
     row.update(parse_area(_read(report_dir / "report_area.rpt")))
@@ -240,6 +269,8 @@ def collect_run(
     logs = list((artifact_root / "log").glob("*.log"))
     log_text = _read(logs[0]) if logs else ""
     warning_ids = parse_warning_ids(log_text)
+    check_design_lint1_count = count_warning_id(check_design, "LINT-1")
+    check_design_lint52_count = count_warning_id(check_design, "LINT-52")
     row.update(
         {
             "warning_ids": ",".join(warning_ids),
@@ -257,6 +288,8 @@ def collect_run(
             "check_design_warning_ids": ",".join(
                 parse_warning_ids(check_design)
             ),
+            "check_design_lint1_count": check_design_lint1_count,
+            "check_design_lint52_count": check_design_lint52_count,
             "unconstrained_endpoint_warning": bool(
                 re.search(
                     r"unconstrained.*(?:warning|violat)",
@@ -277,16 +310,11 @@ def collect_run(
     row["clock_period_minus_setup_wns_ns"] = (
         expected_period - setup_wns if setup_wns >= 0.0 else ""
     )
-    known_min_capacitance_waiver = is_known_min_capacitance_waiver(
-        constraint
-    )
-    drc_clean_or_waived = (
-        _int_or(row.get("drc_constraint_violations"), 0) == 0
-        and int(row["constraint_violation_lines"]) == 0
-    ) or (
-        _int_or(row.get("drc_constraint_violations"), 0) == 1
-        and int(row["constraint_violation_lines"]) == 1
-        and known_min_capacitance_waiver
+    known_min_capacitance_waiver = is_known_min_capacitance_waiver(constraint)
+    drc_clean_or_waived = drc_constraints_clean_or_waived(
+        _int_or(row.get("drc_constraint_violations"), 0),
+        int(row["constraint_violation_lines"]),
+        constraint,
     )
     row["known_min_capacitance_waiver"] = known_min_capacitance_waiver
     row["drc_flow_artifact_waived"] = drc_clean_or_waived
@@ -301,16 +329,57 @@ def collect_run(
         or bool(row["unconstrained_endpoint_warning"])
         or not drc_clean_or_waived
     )
-    expected_check_design_warnings = _int_or(
-        spec.get("expected_check_design_warnings"), 0
+    explicit_warning_contract = any(
+        key in spec
+        for key in (
+            "expected_constant_output_warnings",
+            "expected_final_lint1_warnings",
+        )
     )
-    expected_constant_output = (
-        expected_check_design_warnings > 0
-        and _int_or(row.get("check_design_warnings"), 0)
-        == expected_check_design_warnings
-        and "LINT-52" in str(row["check_design_warning_ids"])
+    expected_lint52 = _int_or(
+        spec.get("expected_constant_output_warnings"), 0
     )
+    expected_lint1 = _int_or(
+        spec.get("expected_final_lint1_warnings"), 0
+    )
+    if explicit_warning_contract:
+        expected_check_design_warnings = expected_lint52 + expected_lint1
+        expected_warning_ids = {
+            warning_id
+            for warning_id, count in (
+                ("LINT-52", expected_lint52),
+                ("LINT-1", expected_lint1),
+            )
+            if count > 0
+        }
+        actual_warning_ids = set(parse_warning_ids(check_design))
+        expected_check_design = (
+            _int_or(row.get("check_design_warnings"), 0)
+            == expected_check_design_warnings
+            and check_design_lint52_count == expected_lint52
+            and check_design_lint1_count == expected_lint1
+            and actual_warning_ids == expected_warning_ids
+        )
+        expected_constant_output = (
+            expected_lint52 > 0
+            and check_design_lint52_count == expected_lint52
+        )
+    else:
+        expected_check_design_warnings = _int_or(
+            spec.get("expected_check_design_warnings"), 0
+        )
+        expected_check_design = (
+            expected_check_design_warnings > 0
+            and _int_or(row.get("check_design_warnings"), 0)
+            == expected_check_design_warnings
+            and "LINT-52" in str(row["check_design_warning_ids"])
+        )
+        expected_constant_output = expected_check_design
     row["constant_zero_row_expected"] = expected_constant_output
+    row["final_unused_cells_expected"] = (
+        expected_lint1 > 0 and check_design_lint1_count == expected_lint1
+    )
+    row["check_design_warning_contract_match"] = expected_check_design
     row["front_end_unused_cells_optimized"] = (
         int(row["lint1_count"]) > 0
         and "LINT-1" not in str(row["check_design_warning_ids"])
@@ -320,7 +389,7 @@ def collect_run(
         row["failure_reason"] = "DC or report health gate failed"
     elif (
         _int_or(row.get("check_design_warnings"), 0) > 0
-        and not expected_constant_output
+        and not expected_check_design
     ):
         row["status"] = "WARN"
         row["failure_reason"] = "unexpected final check_design warnings"
@@ -432,9 +501,11 @@ def main() -> int:
             row["run_id"] for row in rows if row["status"] == "FAIL"
         ],
         "claim_boundary": (
-            "DC compile_ultra at SCC28 TT 0.8V 25C. Area and delay are "
-            "synthesis estimates; power is vectorless low-effort and is "
-            "not activity-based PPA."
+            "DC modes "
+            + ",".join(sorted({str(row["compile_mode"]) for row in rows}))
+            + " at SCC28 TT 0.8V 25C. Area and delay are synthesis "
+            "estimates; power is vectorless low-effort and is not "
+            "activity-based PPA."
         ),
     }
     args.output.with_suffix(".metadata.json").write_text(

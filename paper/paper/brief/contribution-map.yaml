@@ -1,0 +1,86 @@
+primary_claim:
+  statement: >-
+    Across fixed ternary BitNet projections, source rate, task-weighted
+    distortion, and mapped logic cost expose different and sometimes opposing
+    forms of redundancy; a synthesis-gated regional policy with direct fallback
+    is therefore more defensible than any global codebook or exact-reuse claim.
+  novelty_type: empirical-characterization-and-system-integration
+  gap_evidence: >-
+    Prior work studies Hessian-aware vector quantization, additive codebooks,
+    low-rank or sparse correction, fixed-weight unrolling, ternary LUT engines,
+    and standard-cell ternary ROM. The remaining empirical gap is how these
+    opportunities interact when the source is already ternary and complete
+    stream, residual, selector, fanout, and mapped standard-cell costs are kept
+    separate and auditable.
+
+secondary_claims:
+  - id: C2
+    statement: >-
+      Calibration-weighted sparse residual selection reaches the selection
+      layer-output gate at lower correction rate than weighted low-rank factors
+      on the evaluated Q, K, and V ternary projections; only the selected K
+      point is evaluated on the disjoint final-test split.
+    supports_primary: true
+  - id: C3
+    statement: >-
+      A real serialized codec can reconstruct the source ternary matrix exactly,
+      but exact hybrid streams below 1.58 bit/weight do not beat the measured
+      direct lossless ternary stream on the evaluated projections.
+    supports_primary: true
+  - id: C4
+    statement: >-
+      Standard-cell synthesis rejects structurally attractive exact routes in
+      some crops while exposing a localized mapped-area saving on the selected
+      V-projection crop.
+    supports_primary: true
+  - id: C5
+    statement: >-
+      Exact COPY/NEG and Signed-CSE relations are common enough to detect in
+      small windows but rarely produce a positive exact-term proxy, so relation
+      count alone is not a hardware benefit metric.
+    supports_primary: true
+
+non_claims:
+  - The method is not claimed to be the first hardware-aware quantizer.
+  - Analytical entropy or structural term count is not claimed as measured PPA.
+  - A rate below 1.58 bits per weight is not claimed until a complete bitstream is measured.
+  - Full-model perplexity, power, routed area, and silicon timing are out of scope for the first study.
+  - Soft differentiable logic is not treated as a hardened gate network.
+  - Direct hardwiring, standard-cell ternary ROM, and synthesis CSE are not claimed as new.
+  - The fitted synthesis surrogate is not claimed to transfer to unsynthesized tiles.
+
+risks:
+  - description: The apparent sparse residual may be specific to one layer or activation sample.
+    mitigation: Evaluate q/k/v/o and up/down projections with fixed sequence-disjoint calibration, selection, and final-test splits.
+  - description: Entropy estimates may omit codebooks, route tables, alignment, or decoder metadata.
+    mitigation: Implement a deterministic binary container and report both payload and total file bits.
+  - description: A synthesis cost surrogate may not transfer across shapes or operating points.
+    mitigation: Report grouped hold-out error, mark the current model non-transferable, and synthesize finalists or fall back to direct.
+  - description: Residual correction may recover quality while eliminating hardware benefit.
+    mitigation: Include residual decode and correction logic in RTL and apply an area/delay non-regression gate.
+  - description: Calibration overfitting can produce optimistic output distortion.
+    mitigation: Freeze disjoint calibration, selection, and final-test activations; report predeclared bases once and expose correction-candidate final test only to the selected point.
+
+reviewer_objections:
+  - objection: The method is only a collection of known VQ, sparse-outlier, and logic-reuse ideas.
+    preemptive_response: >-
+      Scope novelty to their synthesis-calibrated routing for already-ternary fixed
+      fabrics and to the bounded characterization result; do not claim novelty for
+      any component in isolation.
+  - objection: Sub-1.58 rate is an accounting artifact.
+    preemptive_response: >-
+      Publish the serializer, round-trip test, format specification, byte count,
+      and a conservative aligned-rate result.
+  - objection: Proxy reductions do not predict actual hardware.
+    preemptive_response: >-
+      Use proxies only for screening and base final conclusions on reproducible
+      standard-cell synthesis with direct-hardware matched constraints.
+  - objection: TOM and Unrolling TNN already compile fixed ternary weights into logic.
+    preemptive_response: >-
+      Cite both as direct predecessors. Treat direct hardwiring as the baseline and
+      study only whether task-aware codebooks, residuals, or localized exact reuse
+      add value for already-ternary BitNet matrices.
+  - objection: Layer-output NMSE does not establish model quality.
+    preemptive_response: >-
+      State this limitation explicitly and, resources permitting, add perplexity
+      or task evaluation as a separate evidence tier.
