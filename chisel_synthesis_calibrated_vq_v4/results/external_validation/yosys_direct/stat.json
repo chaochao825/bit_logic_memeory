@@ -1,0 +1,60 @@
+{
+   "creator": "Yosys 0.65+37 (git sha1 e87a9bd9a-dirty, x86_64-w64-mingw32-g++ 13.2.1 -O3)",
+   "invocation": "stat -json ",
+   "modules": {
+      "\\ChiselHvqDirect_v4_k_r32_g152_f224a22a": {
+         "num_wires":         25790,
+         "num_wire_bits":     27041,
+         "num_pub_wires":     70,
+         "num_pub_wire_bits": 1321,
+         "num_ports":         7,
+         "num_port_bits":     389,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         26444,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 641,
+            "$_AND_": 3306,
+            "$_DFF_P_": 1,
+            "$_MUX_": 189,
+            "$_NAND_": 10715,
+            "$_NOR_": 136,
+            "$_NOT_": 65,
+            "$_ORNOT_": 944,
+            "$_OR_": 2431,
+            "$_SDFFE_PN0P_": 483,
+            "$_XNOR_": 2870,
+            "$_XOR_": 4663
+         }
+      }
+   },
+      "design": {
+         "num_wires":         25790,
+         "num_wire_bits":     27041,
+         "num_pub_wires":     70,
+         "num_pub_wire_bits": 1321,
+         "num_ports":         7,
+         "num_port_bits":     389,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         26444,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 641,
+            "$_AND_": 3306,
+            "$_DFF_P_": 1,
+            "$_MUX_": 189,
+            "$_NAND_": 10715,
+            "$_NOR_": 136,
+            "$_NOT_": 65,
+            "$_ORNOT_": 944,
+            "$_OR_": 2431,
+            "$_SDFFE_PN0P_": 483,
+            "$_XNOR_": 2870,
+            "$_XOR_": 4663
+         }
+      }
+}

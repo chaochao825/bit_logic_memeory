@@ -83,6 +83,99 @@ def _scala_bigint_matrix(matrix: np.ndarray) -> str:
     return "Seq(\n" + ",\n".join(rows) + "\n  )"
 
 
+def _scala_lazy_matrix(
+    name: str,
+    matrix: np.ndarray,
+    *,
+    bigint: bool = False,
+) -> str:
+    values = np.asarray(matrix)
+    element_type = "BigInt" if bigint else "Int"
+    methods = []
+    references = []
+    for index, row in enumerate(values):
+        method_name = f"{name}Row{index}"
+        if bigint:
+            payload = _scala_seq(
+                [f'BigInt("{int(value)}")' for value in row]
+            )
+        else:
+            payload = _scala_int_vector(np.asarray(row))
+        methods.append(
+            f"  private def {method_name}: Seq[{element_type}] = {payload}"
+        )
+        references.append(f"    {method_name}")
+    aggregate = (
+        f"  lazy val {name}: Seq[Seq[{element_type}]] = Seq(\n"
+        + ",\n".join(references)
+        + "\n  )"
+    )
+    return "\n".join([*methods, aggregate])
+
+
+def _scala_lazy_tensor(name: str, tensor: np.ndarray) -> str:
+    values = np.asarray(tensor)
+    methods = []
+    references = []
+    for index, plane in enumerate(values):
+        method_name = f"{name}Plane{index}"
+        payload = _scala_matrix(np.asarray(plane))
+        methods.append(
+            f"  private def {method_name}: Seq[Seq[Int]] = {payload}"
+        )
+        references.append(f"    {method_name}")
+    aggregate = (
+        f"  lazy val {name}: Seq[Seq[Seq[Int]]] = Seq(\n"
+        + ",\n".join(references)
+        + "\n  )"
+    )
+    return "\n".join([*methods, aggregate])
+
+
+def _scala_lazy_ragged_tensor(
+    name: str,
+    tensors: Sequence[np.ndarray],
+) -> str:
+    methods = []
+    references = []
+    for index, tensor in enumerate(tensors):
+        method_name = f"{name}Plane{index}"
+        payload = _scala_matrix(np.asarray(tensor))
+        methods.append(
+            f"  private def {method_name}: Seq[Seq[Int]] = {payload}"
+        )
+        references.append(f"    {method_name}")
+    aggregate = (
+        f"  lazy val {name}: Seq[Seq[Seq[Int]]] = Seq(\n"
+        + ",\n".join(references)
+        + "\n  )"
+    )
+    return "\n".join([*methods, aggregate])
+
+
+def exact_residual_blocks(
+    original_blocks: np.ndarray,
+    reconstructed_blocks: np.ndarray,
+    route_kind: np.ndarray,
+) -> np.ndarray:
+    original = vq_core.validate_ternary(original_blocks, "original blocks")
+    reconstructed = vq_core.validate_ternary(
+        reconstructed_blocks, "reconstructed blocks"
+    )
+    routes = np.asarray(route_kind, dtype=np.int8)
+    if original.shape != reconstructed.shape:
+        raise ValueError("original and reconstructed block shapes do not match")
+    if routes.shape != original.shape[:2]:
+        raise ValueError("route_kind does not match block rows/groups")
+    residual = original.astype(np.int16) - reconstructed.astype(np.int16)
+    if np.any(residual < -2) or np.any(residual > 2):
+        raise ValueError("ternary reconstruction produced an invalid residual")
+    fallback = routes == hierarchical_vq.ROUTE_FALLBACK
+    if np.any(residual[fallback] != 0):
+        raise ValueError("fallback routes must already be exact")
+    return residual.astype(np.int8)
+
+
 def render_generated_case(
     *,
     stem: str,
@@ -114,6 +207,24 @@ def render_generated_case(
     )
     route_kind = np.asarray(plan.route_kind, dtype=np.int8)
     route_index = np.asarray(plan.route_index, dtype=np.int32)
+    residual = exact_residual_blocks(original, reconstructed, route_kind)
+    original_scala = _scala_lazy_tensor("originalBlocks", original)
+    global_head_scala = _scala_lazy_matrix(
+        "globalHead", plan.global_head_codebook
+    )
+    local_heads_scala = _scala_lazy_ragged_tensor(
+        "localHeads", plan.local_head_codebooks
+    )
+    route_kind_scala = _scala_lazy_matrix("routeKind", route_kind)
+    route_index_scala = _scala_lazy_matrix("routeIndex", route_index)
+    residual_scala = _scala_lazy_tensor("residualBlocks", residual)
+    inputs_scala = _scala_lazy_matrix("inputs", vectors)
+    expected_direct_scala = _scala_lazy_matrix(
+        "expectedDirect", expected_direct, bigint=True
+    )
+    expected_hybrid_scala = _scala_lazy_matrix(
+        "expectedHybrid", expected_hybrid, bigint=True
+    )
     return textwrap.dedent(
         f"""\
         package bitnethvq
@@ -131,21 +242,24 @@ def render_generated_case(
           val groupWidth: Int = {max(1, math.ceil(math.log2(groups)))}
           val directModuleName: String = "ChiselHvqDirect_{stem}"
           val hybridModuleName: String = "ChiselHvqHybrid_{stem}"
+          val exactResidualModuleName: String = "ChiselHvqExactResidual_{stem}"
 
           val routeFallback: Int = {hierarchical_vq.ROUTE_FALLBACK}
           val routeGlobal: Int = {hierarchical_vq.ROUTE_GLOBAL}
           val routeLocal: Int = {hierarchical_vq.ROUTE_LOCAL}
 
-          val originalBlocks: Seq[Seq[Seq[Int]]] = {_scala_tensor(original)}
-          val globalHead: Seq[Seq[Int]] = {_scala_matrix(plan.global_head_codebook)}
-          val localHeads: Seq[Seq[Seq[Int]]] = {_scala_ragged_tensor(plan.local_head_codebooks)}
+        {original_scala}
+        {global_head_scala}
+        {local_heads_scala}
           val groupClusters: Seq[Int] = {_scala_int_vector(plan.group_clusters)}
-          val routeKind: Seq[Seq[Int]] = {_scala_matrix(route_kind)}
-          val routeIndex: Seq[Seq[Int]] = {_scala_matrix(route_index)}
+        {route_kind_scala}
+        {route_index_scala}
+        {residual_scala}
 
-          val inputs: Seq[Seq[Int]] = {_scala_matrix(vectors)}
-          val expectedDirect: Seq[Seq[BigInt]] = {_scala_bigint_matrix(expected_direct)}
-          val expectedHybrid: Seq[Seq[BigInt]] = {_scala_bigint_matrix(expected_hybrid)}
+        {inputs_scala}
+        {expected_direct_scala}
+        {expected_hybrid_scala}
+          lazy val expectedResidualExact: Seq[Seq[BigInt]] = expectedDirect
 
           require(originalBlocks.length == rows)
           require(originalBlocks.forall(_.length == groups))
@@ -153,6 +267,10 @@ def render_generated_case(
           require(originalBlocks.flatten.flatten.forall(v => v >= -1 && v <= 1))
           require(routeKind.length == rows && routeKind.forall(_.length == groups))
           require(routeIndex.length == rows && routeIndex.forall(_.length == groups))
+          require(residualBlocks.length == rows)
+          require(residualBlocks.forall(_.length == groups))
+          require(residualBlocks.flatten.forall(_.length == vectorDim))
+          require(residualBlocks.flatten.flatten.forall(v => v >= -2 && v <= 2))
           require(groupClusters.length == groups)
 
           def hybridCodeword(row: Int, group: Int): Seq[Int] =
@@ -212,6 +330,23 @@ def render_hardware(stem: str) -> str:
                 throw new IllegalArgumentException(s"invalid ternary sign $other")
             }}
 
+          def double(value: SInt, width: Int): SInt = {{
+            val extended = signExtend(value, width).asUInt
+            (extended << 1)(width - 1, 0).asSInt
+          }}
+
+          def scaledTerm(value: SInt, coefficient: Int, width: Int): SInt =
+            coefficient match {{
+              case 2  => double(value, width)
+              case 1  => signExtend(value, width)
+              case -1 => negate(value, width)
+              case -2 => negate(double(value, width), width)
+              case other =>
+                throw new IllegalArgumentException(
+                  s"invalid residual coefficient $other"
+                )
+            }}
+
           def balancedAdd(terms: Seq[SInt], width: Int): SInt = {{
             if (terms.isEmpty) 0.S(width.W)
             else {{
@@ -234,6 +369,18 @@ def render_hardware(stem: str) -> str:
             }}
             balancedAdd(terms, GeneratedCase.partialWidth)
           }}
+
+          def residualDot(coefficients: Seq[Int], x: Seq[SInt]): SInt = {{
+            require(coefficients.length == GeneratedCase.vectorDim)
+            val terms = coefficients.zip(x).collect {{
+              case (coefficient, value) if coefficient != 0 =>
+                scaledTerm(value, coefficient, GeneratedCase.partialWidth)
+            }}
+            balancedAdd(terms, GeneratedCase.partialWidth)
+          }}
+
+          def addModulo(left: SInt, right: SInt): SInt =
+            (left.asUInt +% right.asUInt).asSInt
         }}
 
         abstract class StreamingLayerBase extends RawModule {{
@@ -394,6 +541,69 @@ def render_hardware(stem: str) -> str:
             }}
           connectStreaming(contributions)
         }}
+
+        final class ExactResidualHybridStreamingLayer
+            extends StreamingLayerBase {{
+          override def desiredName: String =
+            GeneratedCase.exactResidualModuleName
+          private val globalDots =
+            GeneratedCase.globalHead.zipWithIndex.map {{
+              case (codeword, index) =>
+                TernaryMath.dot(codeword, x)
+                  .suggestName(s"global_head_$index")
+            }}
+          private val localDots =
+            GeneratedCase.localHeads.zipWithIndex.map {{
+              case (codebook, cluster) =>
+                codebook.zipWithIndex.map {{
+                  case (codeword, index) =>
+                    TernaryMath.dot(codeword, x)
+                      .suggestName(s"local_${{cluster}}_head_$index")
+                }}
+            }}
+          private def corrected(
+              base: SInt,
+              row: Int,
+              group: Int
+          ): SInt = {{
+            val correction = TernaryMath.residualDot(
+              GeneratedCase.residualBlocks(row)(group),
+              x
+            )
+            TernaryMath.addModulo(base, correction)
+          }}
+          private val contributions =
+            (0 until GeneratedCase.rows).map {{ row =>
+              (0 until GeneratedCase.groups).map {{ group =>
+                GeneratedCase.routeKind(row)(group) match {{
+                  case value if value == GeneratedCase.routeFallback =>
+                    TernaryMath.dot(
+                      GeneratedCase.originalBlocks(row)(group),
+                      x
+                    ).suggestName(s"fallback_r${{row}}_g${{group}}")
+                  case value if value == GeneratedCase.routeGlobal =>
+                    corrected(
+                      globalDots(GeneratedCase.routeIndex(row)(group)),
+                      row,
+                      group
+                    ).suggestName(s"exact_global_r${{row}}_g${{group}}")
+                  case value if value == GeneratedCase.routeLocal =>
+                    corrected(
+                      localDots(GeneratedCase.groupClusters(group))(
+                        GeneratedCase.routeIndex(row)(group)
+                      ),
+                      row,
+                      group
+                    ).suggestName(s"exact_local_r${{row}}_g${{group}}")
+                  case other =>
+                    throw new IllegalArgumentException(
+                      s"invalid route kind $other"
+                    )
+                }}
+              }}
+            }}
+          connectStreaming(contributions)
+        }}
         """
     )
 
@@ -422,6 +632,11 @@ def render_emit() -> str:
           )
           ChiselStage.emitSystemVerilogFile(
             new HybridStreamingLayer,
+            args = target,
+            firtoolOpts = firtool
+          )
+          ChiselStage.emitSystemVerilogFile(
+            new ExactResidualHybridStreamingLayer,
             args = target,
             firtoolOpts = firtool
           )
@@ -534,6 +749,16 @@ def render_test() -> str:
               check(dut, GeneratedCase.expectedHybrid, "hybrid")
             }
           }
+
+          it should "recover the original crop with exact residual logic" in {
+            simulateRaw(new ExactResidualHybridStreamingLayer) { dut =>
+              check(
+                dut,
+                GeneratedCase.expectedResidualExact,
+                "exact-residual"
+              )
+            }
+          }
         }
         """
     )
@@ -551,7 +776,7 @@ def write_project(
     acc_width: int,
     random_tests: int,
     seed: int,
-) -> tuple[str, str, str]:
+) -> tuple[str, str, str, str]:
     (project / "project").mkdir(parents=True, exist_ok=True)
     main_dir = project / "src" / "main" / "scala" / "bitnethvq"
     test_dir = project / "src" / "test" / "scala" / "bitnethvq"
@@ -561,6 +786,7 @@ def write_project(
     tb_dir.mkdir(parents=True, exist_ok=True)
     direct_name = f"ChiselHvqDirect_{stem}"
     hybrid_name = f"ChiselHvqHybrid_{stem}"
+    exact_residual_name = f"ChiselHvqExactResidual_{stem}"
     testbench_name = f"tb_chisel_hvq_{stem}"
     (project / "project" / "build.properties").write_text(
         f"sbt.version={SBT_VERSION}\n", encoding="ascii"
@@ -615,6 +841,8 @@ def write_project(
         hybrid_name,
         original_blocks,
         reconstructed_blocks,
+        exact_residual_module=exact_residual_name,
+        exact_residual_blocks=original_blocks,
         x_width=x_width,
         acc_width=acc_width,
         random_count=random_tests,
@@ -640,8 +868,9 @@ def write_project(
             ```
 
             The independent SystemVerilog testbench is
-            `generated/tb/{testbench_name}.sv`. It checks both emitted modules
-            against Python-computed direct and hierarchical references.
+            `generated/tb/{testbench_name}.sv`. It checks the direct,
+            approximate hierarchical, and exact-residual hierarchical modules
+            against independently computed Python references.
 
             Hardware contract:
 
@@ -669,7 +898,7 @@ def write_project(
         ),
         encoding="ascii",
     )
-    return direct_name, hybrid_name, testbench_name
+    return direct_name, hybrid_name, exact_residual_name, testbench_name
 
 
 def run_command(
@@ -732,12 +961,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--artifact", type=Path, required=True)
     parser.add_argument(
+        "--weight-artifact",
+        type=Path,
+        help=(
+            "Optional local mirror of the artifact's weight tensor. The "
+            "embedded provenance and hash checks remain authoritative."
+        ),
+    )
+    parser.add_argument(
         "--project-dir",
         type=Path,
         default=Path("chisel_hierarchical_vq"),
     )
     parser.add_argument("--rows", type=int, default=16)
     parser.add_argument("--groups", type=int, default=8)
+    parser.add_argument("--row-start", type=int, default=0)
+    parser.add_argument("--group-start", type=int, default=0)
+    parser.add_argument(
+        "--module-stem",
+        help=(
+            "Optional short synthesizable-name stem. Full artifact, crop, and "
+            "hash provenance remains in flow_status.json."
+        ),
+    )
     parser.add_argument("--x-width", type=int, default=8)
     parser.add_argument("--acc-width", type=int)
     parser.add_argument("--random-tests", type=int, default=20)
@@ -765,9 +1011,15 @@ def main() -> int:
     _, metadata = hierarchical_vq_experiment.load_hybrid_artifact(
         artifact_path
     )
-    weight_path = vq_experiment.resolve_repo_path(
-        str(metadata["weight_artifact"]), repo_root
+    weight_path = (
+        args.weight_artifact
+        if args.weight_artifact is not None
+        else vq_experiment.resolve_repo_path(
+            str(metadata["weight_artifact"]), repo_root
+        )
     )
+    if not weight_path.is_absolute():
+        weight_path = repo_root / weight_path
     matrix, _, weight_metadata = vq_experiment.load_weight_artifact(
         weight_path
     )
@@ -778,14 +1030,24 @@ def main() -> int:
         artifact_path,
         original_blocks=blocks,
     )
-    rows = min(args.rows, layout.rows)
-    groups = min(args.groups, layout.group_count)
-    original_crop = blocks[:rows, :groups].copy()
+    if args.row_start < 0 or args.group_start < 0:
+        raise ValueError("crop offsets must be non-negative")
+    if args.row_start >= layout.rows or args.group_start >= layout.group_count:
+        raise ValueError("crop offset is outside the weight matrix")
+    rows = min(args.rows, layout.rows - args.row_start)
+    groups = min(args.groups, layout.group_count - args.group_start)
+    row_end = args.row_start + rows
+    group_end = args.group_start + groups
+    original_crop = blocks[
+        args.row_start:row_end, args.group_start:group_end
+    ].copy()
     compact_plan = rtlgen.compact_plan_for_crop(
         plan,
         blocks,
         rows=rows,
         groups=groups,
+        row_start=args.row_start,
+        group_start=args.group_start,
     )
     reconstructed_crop = hierarchical_vq.reconstruct_hybrid_blocks(
         original_crop, compact_plan
@@ -798,15 +1060,23 @@ def main() -> int:
         if args.acc_width is None
         else max(required_acc_width, args.acc_width)
     )
-    stem = rtlgen.sanitize_id(
+    descriptive_stem = rtlgen.sanitize_id(
         f"l{metadata['layer_index']}_{metadata['projection']}"
-        f"_d{layout.vector_dim}_r{rows}_g{groups}"
+        f"_d{layout.vector_dim}_rs{args.row_start}_r{rows}"
+        f"_gs{args.group_start}_g{groups}"
         f"_h{metadata['head_entries']}"
         f"_e{metadata['max_hamming_fraction']}"
         f"_m{metadata['route_sha256_16'][:8]}"
         f"_{weight_metadata['region_sha256_16'][:8]}"
     )
-    direct_name, hybrid_name, testbench_name = write_project(
+    stem = (
+        rtlgen.sanitize_id(args.module_stem)
+        if args.module_stem
+        else descriptive_stem
+    )
+    if not stem:
+        raise ValueError("module stem must contain an identifier character")
+    direct_name, hybrid_name, exact_residual_name, testbench_name = write_project(
         project,
         stem=stem,
         original_blocks=original_crop,
@@ -818,18 +1088,28 @@ def main() -> int:
         random_tests=args.random_tests,
         seed=args.seed,
     )
+    residual_crop = exact_residual_blocks(
+        original_crop,
+        reconstructed_crop,
+        compact_plan.route_kind,
+    )
     status: dict[str, object] = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "artifact": vq_experiment.repo_relative(
             artifact_path, repo_root
         ),
         "artifact_id": hierarchical_vq_experiment.artifact_id(metadata),
+        "descriptive_stem": descriptive_stem,
+        "module_stem": stem,
         "project": vq_experiment.repo_relative(project, repo_root),
         "direct_top": direct_name,
         "hybrid_top": hybrid_name,
+        "exact_residual_top": exact_residual_name,
         "testbench_top": testbench_name,
         "rows": rows,
         "groups": groups,
+        "row_start": args.row_start,
+        "group_start": args.group_start,
         "vector_dim": layout.vector_dim,
         "x_width": args.x_width,
         "acc_width": acc_width,
@@ -844,6 +1124,12 @@ def main() -> int:
             np.count_nonzero(
                 compact_plan.route_kind == hierarchical_vq.ROUTE_FALLBACK
             )
+        ),
+        "exact_residual_nonzero_coefficients": int(
+            np.count_nonzero(residual_crop)
+        ),
+        "exact_residual_nonzero_blocks": int(
+            np.count_nonzero(np.any(residual_crop != 0, axis=2))
         ),
         "reset_style": "synchronous_active_low",
         "generate_status": "PASS",

@@ -275,12 +275,20 @@ def compact_plan_for_crop(
     *,
     rows: int,
     groups: int,
+    row_start: int = 0,
+    group_start: int = 0,
 ) -> hierarchical_vq.HardwiredHybridPlan:
     if rows <= 0 or groups <= 0:
         raise ValueError("crop dimensions must be positive")
-    route_kind = plan.route_kind[:rows, :groups].copy()
-    route_index = plan.route_index[:rows, :groups].copy()
-    group_clusters = plan.group_clusters[:groups].copy()
+    if row_start < 0 or group_start < 0:
+        raise ValueError("crop offsets must be non-negative")
+    row_end = row_start + rows
+    group_end = group_start + groups
+    if row_end > plan.route_kind.shape[0] or group_end > plan.route_kind.shape[1]:
+        raise ValueError("crop extends beyond the hybrid plan")
+    route_kind = plan.route_kind[row_start:row_end, group_start:group_end].copy()
+    route_index = plan.route_index[row_start:row_end, group_start:group_end].copy()
+    group_clusters = plan.group_clusters[group_start:group_end].copy()
 
     global_used = np.unique(route_index[route_kind == hierarchical_vq.ROUTE_GLOBAL])
     global_used = global_used.astype(np.int32)
@@ -314,7 +322,7 @@ def compact_plan_for_crop(
         local_heads.append(codebook[used].copy())
         local_sources.append(plan.local_head_source_ids[cluster][used].copy())
     original = vq_core.validate_ternary(original_blocks, "crop blocks")[
-        :rows, :groups
+        row_start:row_end, group_start:group_end
     ]
     fallback = np.where(
         route_kind[:, :, None] == hierarchical_vq.ROUTE_FALLBACK,
@@ -330,8 +338,12 @@ def compact_plan_for_crop(
         route_kind=route_kind,
         route_index=route_index,
         fallback_blocks=fallback,
-        block_error=plan.block_error[:rows, :groups].copy(),
-        hamming_fraction=plan.hamming_fraction[:rows, :groups].copy(),
+        block_error=plan.block_error[
+            row_start:row_end, group_start:group_end
+        ].copy(),
+        hamming_fraction=plan.hamming_fraction[
+            row_start:row_end, group_start:group_end
+        ].copy(),
         selected_source_kind=np.zeros(0, dtype=np.int8),
         selected_source_cluster=np.zeros(0, dtype=np.int32),
         selected_source_id=np.zeros(0, dtype=np.int32),
@@ -487,17 +499,30 @@ def generate_testbench(
     original_blocks: np.ndarray,
     reconstructed_blocks: np.ndarray,
     *,
+    exact_residual_module: str | None = None,
+    exact_residual_blocks: np.ndarray | None = None,
     x_width: int,
     acc_width: int,
     random_count: int = 20,
     seed: int = 20260717,
 ) -> str:
+    if (exact_residual_module is None) != (exact_residual_blocks is None):
+        raise ValueError(
+            "exact_residual_module and exact_residual_blocks must both be provided"
+        )
     original = vq_core.validate_ternary(original_blocks, "original blocks")
     reconstructed = vq_core.validate_ternary(
         reconstructed_blocks, "reconstructed blocks"
     )
     if original.shape != reconstructed.shape:
         raise ValueError("reference block shapes do not match")
+    exact_residual = None
+    if exact_residual_blocks is not None:
+        exact_residual = vq_core.validate_ternary(
+            exact_residual_blocks, "exact residual reference blocks"
+        )
+        if exact_residual.shape != original.shape:
+            raise ValueError("exact residual reference block shape does not match")
     rows, groups, vector_dim = original.shape
     original_matrix = original.reshape(rows, groups * vector_dim)
     reconstructed_matrix = reconstructed.reshape(rows, groups * vector_dim)
@@ -509,6 +534,30 @@ def generate_testbench(
     )
     expected_direct = vectors @ original_matrix.T.astype(np.int64)
     expected_hybrid = vectors @ reconstructed_matrix.T.astype(np.int64)
+    expected_exact_residual = (
+        None
+        if exact_residual is None
+        else vectors @ exact_residual.reshape(rows, -1).T.astype(np.int64)
+    )
+    exact_enabled = exact_residual_module is not None
+    valid_high_condition = (
+        "direct_valid !== 1'b1 || hybrid_valid !== 1'b1"
+        + (" || exact_residual_valid !== 1'b1" if exact_enabled else "")
+    )
+    valid_low_condition = (
+        "direct_valid !== 1'b0 || hybrid_valid !== 1'b0"
+        + (" || exact_residual_valid !== 1'b0" if exact_enabled else "")
+    )
+    valid_display_args = (
+        "direct_valid, hybrid_valid, exact_residual_valid"
+        if exact_enabled
+        else "direct_valid, hybrid_valid"
+    )
+    valid_display_format = (
+        "direct=%b hybrid=%b exact_residual=%b"
+        if exact_enabled
+        else "direct=%b hybrid=%b"
+    )
     lines = [
         "`timescale 1ns/1ps",
         "`default_nettype none",
@@ -526,8 +575,14 @@ def generate_testbench(
         "  reg [D*XW-1:0] i_w_x_flat;",
         "  wire direct_valid;",
         "  wire hybrid_valid;",
+        *(["  wire exact_residual_valid;"] if exact_enabled else []),
         "  wire [ROWS*ACCW-1:0] direct_y_flat;",
         "  wire [ROWS*ACCW-1:0] hybrid_y_flat;",
+        *(
+            ["  wire [ROWS*ACCW-1:0] exact_residual_y_flat;"]
+            if exact_enabled
+            else []
+        ),
         "  integer comparisons;",
         "",
         f"  {direct_module} u_direct (",
@@ -548,6 +603,21 @@ def generate_testbench(
         "      .o_r_valid(hybrid_valid),",
         "      .o_r_y_flat(hybrid_y_flat)",
         "  );",
+        *(
+            [
+                f"  {exact_residual_module} u_exact_residual (",
+                "      .gg_clk(gg_clk),",
+                "      .gg_rst_n(gg_rst_n),",
+                "      .i_w_start(i_w_start),",
+                "      .i_w_valid(i_w_valid),",
+                "      .i_w_x_flat(i_w_x_flat),",
+                "      .o_r_valid(exact_residual_valid),",
+                "      .o_r_y_flat(exact_residual_y_flat)",
+                "  );",
+            ]
+            if exact_enabled
+            else []
+        ),
         "",
         "  always #5 gg_clk = ~gg_clk;",
         "",
@@ -577,8 +647,8 @@ def generate_testbench(
             "",
             "  task automatic check_result(input integer test_id);",
             "    begin",
-            "      if (direct_valid !== 1'b1 || hybrid_valid !== 1'b1) begin",
-            '        $display("VALID_MISMATCH test=%0d direct=%b hybrid=%b", test_id, direct_valid, hybrid_valid);',
+            f"      if ({valid_high_condition}) begin",
+            f'        $display("VALID_MISMATCH test=%0d {valid_display_format}", test_id, {valid_display_args});',
             "        $fatal(1);",
             "      end",
             "      case (test_id)",
@@ -589,8 +659,7 @@ def generate_testbench(
         for row in range(rows):
             direct_value = int(expected_direct[test_id, row])
             hybrid_value = int(expected_hybrid[test_id, row])
-            lines.extend(
-                [
+            row_checks = [
                     f"          if ($signed(direct_y_flat[{row}*ACCW +: ACCW]) "
                     f"!== {sv_signed_literal(direct_value, acc_width)}) begin",
                     f'            $display("DIRECT_MISMATCH test={test_id} row={row} expected={direct_value} actual=%0d", $signed(direct_y_flat[{row}*ACCW +: ACCW]));',
@@ -604,7 +673,19 @@ def generate_testbench(
                     "          end",
                     "          comparisons = comparisons + 1;",
                 ]
-            )
+            if expected_exact_residual is not None:
+                exact_value = int(expected_exact_residual[test_id, row])
+                row_checks.extend(
+                    [
+                        f"          if ($signed(exact_residual_y_flat[{row}*ACCW +: ACCW]) "
+                        f"!== {sv_signed_literal(exact_value, acc_width)}) begin",
+                        f'            $display("EXACT_RESIDUAL_MISMATCH test={test_id} row={row} expected={exact_value} actual=%0d", $signed(exact_residual_y_flat[{row}*ACCW +: ACCW]));',
+                        "            $fatal(1);",
+                        "          end",
+                        "          comparisons = comparisons + 1;",
+                    ]
+                )
+            lines.extend(row_checks)
         lines.append("        end")
     lines.extend(
         [
@@ -633,7 +714,7 @@ def generate_testbench(
             "        @(posedge gg_clk);",
             "        #1;",
             "        if (group_id + 1 < GROUPS) begin",
-            "          if (direct_valid !== 1'b0 || hybrid_valid !== 1'b0) begin",
+            f"          if ({valid_low_condition}) begin",
             '            $display("EARLY_VALID test=%0d group=%0d", test_id, group_id);',
             "            $fatal(1);",
             "          end",
@@ -647,7 +728,7 @@ def generate_testbench(
             "      i_w_x_flat = {D*XW{1'b0}};",
             "      @(posedge gg_clk);",
             "      #1;",
-            "      if (direct_valid !== 1'b0 || hybrid_valid !== 1'b0) begin",
+            f"      if ({valid_low_condition}) begin",
             '        $display("VALID_NOT_PULSE test=%0d", test_id);',
             "        $fatal(1);",
             "      end",

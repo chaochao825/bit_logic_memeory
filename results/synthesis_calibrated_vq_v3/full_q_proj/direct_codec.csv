@@ -1,0 +1,2 @@
+method,stream,stream_bytes,prefix_bits,metadata_bits,packed_ternary_bits,compressed_payload_bits,total_file_bits,total_bpw,source_sha256,exact_source_reconstruction
+direct_base3_zlib,results/synthesis_calibrated_vq_v3/full_q_proj/streams/direct_ternary.sctrn,1769947,128.0,3520.0,16384000.0,14155928.0,14159576.0,1.38277109375,72b8c03ecaa58d5223b98d418f3dc6761d394c07ecf958e8e3314c81881ff602,True

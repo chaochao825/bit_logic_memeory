@@ -1,8 +1,10 @@
 # Bit Logic Memory
 
 This repository studies fixed-model ternary BitNet arithmetic. The current
-main line uses ternary vector quantization (VQ) so that repeated weight blocks
-are represented by indices into a small fixed codebook:
+main line asks which apparent redundancy survives three different tests:
+complete-stream source rate, sequence-disjoint output distortion, and mapped
+standard-cell cost. Ternary vector quantization (VQ) represents short weight
+vectors by indices into a small fixed codebook:
 
 ```text
 W_hat[r, g] = C[I[r, g]]
@@ -22,9 +24,15 @@ arithmetic. Signed common-subexpression elimination (CSE) shares exact
 indices, not scalar ternary weights.
 
 For a single cross-stage view of the direct hardwired, pair-fusion, Signed
-CSE, VQ, hierarchical VQ, and streaming side experiments, see
+CSE, VQ, hierarchical VQ, synthesis-calibrated hybrid, and streaming side
+experiments, see
 [Current Methods and Results](CURRENT_METHODS_AND_RESULTS.md). It records the
 metric definitions and claim boundaries used below.
+
+The latest paper draft, source-grounded analysis, and machine-readable evidence
+are available in [the compiled paper](paper/paper/main.pdf),
+[the random-weight PQ/VQ analysis](RANDOM_TERNARY_PQVQ_ANALYSIS.md), and
+[`results/synthesis_calibrated_vq_v4/`](results/synthesis_calibrated_vq_v4).
 
 ## Research Progression
 
@@ -35,7 +43,52 @@ metric definitions and claim boundaries used below.
 | Exact Signed CSE | PASS | Structural Positive; mapped QoR Mixed |
 | Hardwired ternary VQ | PASS | High-reuse amortization Conditional Positive; quality NO-GO |
 | Hierarchical VQ V2 | PASS | Task-aware trend Positive; joint result Negative |
+| Strict synthesis-calibrated hybrid V4 | PASS on tested crops | Sparse correction task-positive; source compression Negative; exact hardware Local/Mixed |
 | Streaming hybrid state V0 | Component checks PASS | Separate side study; Mixed/Negative |
+
+## Strict Synthesis-Calibrated Hybrid V4
+
+V4 evaluates six deterministic layer-0 projection crops from a cached BitNet
+b1.58 3B checkpoint. Four C4 sequences provide 256 calibration/Fisher samples,
+two disjoint sequences provide 128 selection samples, and two further disjoint
+sequences provide 128 final-test samples. It deliberately keeps source rate,
+task distortion, and hardware cost separate.
+
+- Only the exact hybrid K stream is below `1.58 bit/weight`, and zero of six
+  beats the measured direct lossless ternary stream. The broad exact
+  compression claim remains Negative.
+- At selection output `NMSE < 1e-3`, sparse sensitive corrections add only
+  `0.060-0.071 bit/weight` for Q/K/V. Only K passes both rate and selection
+  gates; among correction candidates, its sole final-test evaluation is
+  `6.31e-4 NMSE` at `1.5252 bpw`. The six predeclared VQ bases are also reported
+  once on final test, but those base metrics are not used to select a correction.
+  Weighted dense low-rank corrections need
+  rank 64-96 and an estimated `2.16-3.24 bit/weight`; sparse is the current
+  default, while low rank remains region-gated.
+- Exact routes occur in `90.5-97.0%` of non-overlapping Q/K/V `16x128`
+  windows, yet only `0.5-3.5%` have a positive source-level exact-term proxy.
+  Relation incidence is therefore not a mapped-cost decision.
+- Chisel emits direct, approximate VQ, and exact-residual RTL. Eighteen
+  Verilator lints, six independent three-way Icarus simulations, and eighteen
+  Yosys runs pass.
+- Every V4 DC run uses one explicit RTL source and verifies the archived Tcl
+  command `compile_ultra -no_autoungroup`. The no-route O exact design collapses
+  exactly to direct. Up has the same Yosys generic-cell count but maps to
+  `+0.149%` area and `+1.262%` path, while K maps to `+17.941%` area with nearly
+  unchanged path because exact cancellation is not fully folded. Q changes by
+  only `+0.080%` area. The selected V crop is the localized positive case:
+  `-17.298%` area and `-0.050%` path despite 574 more mapped cells, showing that
+  Boolean restructuring and cell mix/sizing, rather than cell count alone,
+  determine mapped cost. Raw DC status is `7 PASS_WITH_WAIVER + 3 WARN`; the
+  three retained warnings are explained optimizer `LINT-1`/`LINT-52` cases, and
+  all 10 archives pass the secondary report-health contract.
+
+The resulting implementation policy is adaptive: task-aware VQ plus sparse
+sensitive correction where rate-quality gates pass, optional low rank only
+after a regional spectral/rate gate, exact COPY/NEG/Signed-CSE only after
+mapped validation, and direct add/sub/skip RTL as the exact fallback. No
+post-layout area, power, timing, full-model quality, or global compression
+improvement is claimed.
 
 ## Hierarchical VQ V2
 
@@ -60,16 +113,24 @@ Mapped area/latency results are Mixed and remain pre-layout estimates.
 
 ## Current Verdict
 
-The implementation and RTL flow are functionally validated, but the present
-VQ models do not pass the joint model-quality gate.
+The implementation and RTL flow are functionally validated. Strict V4 has one
+K sparse operating point below both 1.58 bit/weight and final-test NMSE
+`1e-3`, but it still loses to K's direct lossless stream. The full-layer
+deployment decision therefore remains NO-GO; only synthesis-gated regional use
+is supported.
 
 | Question | Result |
 |---|---|
 | Ternary extraction and artifact hashing | PASS |
 | Complete rate accounting | PASS |
-| Configurations below `1.2 bit/weight` | 2,218 / 2,400 |
-| Joint `bpw < 1.2` and output `NMSE < 1e-3` | 0 / 2,400 |
-| Selected single-projection model-level perplexity gate | FAIL |
+| V4 sequence-disjoint calibration/selection/final test | PASS, 256 / 128 / 128 from 4 / 2 / 2 sequences |
+| V4 candidate points evaluated on final test | 1 / 108 (selected K sparse point only) |
+| V4 exact hybrid beats direct lossless stream | 0 / 6 |
+| V4 generic RTL validation | PASS, 42 / 42 rows |
+| V4 matched DC status | 7 `PASS_WITH_WAIVER` + 3 explained `WARN`; report health 10 / 10 |
+| Legacy V1 configurations below `1.2 bit/weight` | 2,218 / 2,400 |
+| Legacy V1 joint `bpw < 1.2` and output `NMSE < 1e-3` | 0 / 2,400 |
+| Legacy selected single-projection perplexity gate | FAIL |
 | Python-generated RTL mapping reconstruction | PASS |
 | Python + Chisel VCS validation | PASS, 34,304 comparisons |
 | Yosys generic mapping | PASS, 7 / 7 designs |
@@ -80,7 +141,7 @@ VQ models do not pass the joint model-quality gate.
 | V2 joint `bpw < 1.58`, `NMSE < 1e-3` | 0 / 48 |
 | V2 Python + Chisel VCS | PASS, 3 / 3 runs |
 | V2 controlled Design Compiler runs | `PASS_WITH_WAIVER`, 11 / 11 |
-| Overall VQ + hardwired codebook GO | NO-GO |
+| Overall full-layer VQ + hardwired codebook GO | NO-GO; regional synthesis-gated route retained |
 
 The best evaluated point below `1.2 bpw` is activation-aware `d=8, K=64`
 with 10% exact escape correction:
@@ -184,10 +245,9 @@ python -m unittest discover -s tests -p "test_*.py"
 python -m unittest discover -s streaming_hybrid_state/tests -p "test_*.py"
 ```
 
-The current regressions discover 123 tests (110 in the hardware/VQ suite and
-13 streaming-state tests). All 123 pass in the release verification
-environment; environments without the optional dependency may report 122
-passes and one environment-dependent skip.
+The current regressions discover 170 tests (157 in the hardware/VQ suite and
+13 streaming-state tests). In the current release environment, 169 pass and
+one optional-dependency test is skipped.
 Original model checkpoints, training `.npz` payloads, activations, private EDA
 libraries, credentials, build caches, simulator logs, and archived netlists
 are not published. Generated Chisel/SystemVerilog intentionally contains the

@@ -1,0 +1,29 @@
+{
+  "calibration_samples": 256,
+  "case_count": 6,
+  "correction_candidate_final_test_policy": "selected_operating_point_only",
+  "factor_bits": 8,
+  "hardware_gate_status": "PENDING_SYNTHESIS",
+  "heldout_evaluation_policy": "predeclared_bases_plus_selected_correction",
+  "low_ranks": [
+    4,
+    16,
+    64
+  ],
+  "nmse_limit": 0.001,
+  "operating_point_selection_split": "selection",
+  "predeclared_base_final_test_policy": "report_once_per_projection_not_used_for_selection",
+  "rate_limit": 1.58,
+  "residual_fractions": [
+    0.0,
+    0.0025,
+    0.005,
+    0.0075,
+    0.01,
+    0.0125,
+    1.0
+  ],
+  "selection_samples": 128,
+  "selection_uses_heldout": false,
+  "training_manifest": "external://v4-work/training_crop.csv"
+}

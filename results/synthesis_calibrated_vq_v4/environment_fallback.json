@@ -1,0 +1,8 @@
+{
+  "fallback_environment": "external://remote210/anaconda3",
+  "fallback_reason": "requested environment has CPU-only PyTorch; A800 gradient collection requires CUDA",
+  "fallback_scope": "task_signal_collection_only",
+  "requested_environment": "external://conda-env/bitnet",
+  "requested_environment_torch": "2.2.2+cpu",
+  "subsequent_numpy_experiments_environment": "external://conda-env/bitnet"
+}

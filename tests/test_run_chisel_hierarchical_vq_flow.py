@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -97,13 +98,25 @@ class ChiselHierarchicalVqFlowTest(unittest.TestCase):
         )
         self.assertIn('artifactRouteHash: String = "1111111111111111"', text)
         self.assertIn("def hybridCodeword", text)
+        self.assertIn("exactResidualModuleName", text)
+        self.assertIn("residualBlocks", text)
         self.assertIn("expectedDirect", text)
         self.assertIn("expectedHybrid", text)
+        self.assertIn("expectedResidualExact", text)
+        self.assertIn("private def originalBlocksPlane0", text)
+        self.assertIn("private def inputsRow0", text)
+        self.assertIn(
+            "lazy val originalBlocks: Seq[Seq[Seq[Int]]]", text
+        )
+        self.assertIn("lazy val inputs: Seq[Seq[Int]]", text)
 
     def test_hardware_is_compile_time_fixed_and_streaming(self) -> None:
         text = flow.render_hardware("unit")
         self.assertIn("final class DirectStreamingLayer", text)
         self.assertIn("final class HybridStreamingLayer", text)
+        self.assertIn("final class ExactResidualHybridStreamingLayer", text)
+        self.assertIn("case 2", text)
+        self.assertIn("case -2", text)
         self.assertIn("withClock(gg_clk)", text)
         self.assertIn("when(!gg_rst_n)", text)
         self.assertIn("GeneratedCase.routeKind(row)(group) match", text)
@@ -116,7 +129,83 @@ class ChiselHierarchicalVqFlowTest(unittest.TestCase):
         text = flow.render_test()
         self.assertIn("expectedDirect", text)
         self.assertIn("expectedHybrid", text)
+        self.assertIn("expectedResidualExact", text)
         self.assertIn("o_r_valid.expect(true.B)", text)
+
+    def test_exact_residual_blocks_reconstruct_original(self) -> None:
+        reconstructed = hvq.reconstruct_hybrid_blocks(
+            self.original, self.plan
+        )
+        residual = flow.exact_residual_blocks(
+            self.original, reconstructed, self.plan.route_kind
+        )
+        np.testing.assert_array_equal(
+            reconstructed.astype(np.int16) + residual.astype(np.int16),
+            self.original,
+        )
+        self.assertTrue(
+            np.all(residual[self.plan.route_kind == hvq.ROUTE_FALLBACK] == 0)
+        )
+
+    def test_write_project_connects_three_tops_to_independent_testbench(self) -> None:
+        reconstructed = hvq.reconstruct_hybrid_blocks(
+            self.original, self.plan
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            names = flow.write_project(
+                project,
+                stem="unit",
+                original_blocks=self.original,
+                reconstructed_blocks=reconstructed,
+                plan=self.plan,
+                metadata=self.metadata,
+                x_width=8,
+                acc_width=16,
+                random_tests=2,
+                seed=5,
+            )
+            self.assertEqual(
+                names,
+                (
+                    "ChiselHvqDirect_unit",
+                    "ChiselHvqHybrid_unit",
+                    "ChiselHvqExactResidual_unit",
+                    "tb_chisel_hvq_unit",
+                ),
+            )
+            testbench = (
+                project / "generated" / "tb" / "tb_chisel_hvq_unit.sv"
+            ).read_text(encoding="ascii")
+            self.assertIn(
+                "ChiselHvqExactResidual_unit u_exact_residual", testbench
+            )
+            self.assertIn("EXACT_RESIDUAL_MISMATCH", testbench)
+
+    def test_parser_accepts_local_weight_artifact_mirror(self) -> None:
+        args = flow.build_parser().parse_args(
+            [
+                "--artifact",
+                "remote_model.npz",
+                "--weight-artifact",
+                "local_weight.npz",
+            ]
+        )
+        self.assertEqual(args.weight_artifact, Path("local_weight.npz"))
+
+    def test_parser_accepts_nonzero_crop_offsets(self) -> None:
+        args = flow.build_parser().parse_args(
+            [
+                "--artifact",
+                "model.npz",
+                "--row-start",
+                "16",
+                "--group-start",
+                "24",
+            ]
+        )
+        self.assertEqual(args.row_start, 16)
+        self.assertEqual(args.group_start, 24)
 
 
 if __name__ == "__main__":

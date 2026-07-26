@@ -1,0 +1,341 @@
+{
+  "artifacts": [
+    {
+      "activation_samples": 512,
+      "activation_sha256_16": "b19b556f370704c3",
+      "activation_shape": "512x3200",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "artifact": "layer0_q_proj_task_signals.npz",
+      "calibration_sequences": 8,
+      "dataset": "C4_cached_task:8x256:quantized_input=True",
+      "gradient_samples": 256,
+      "heldout_activation_samples": 128,
+      "importance_activation_samples": 256,
+      "importance_loss_scope": "selected_calibration_positions",
+      "importance_sequence_count": 4,
+      "layer_index": 0,
+      "model_checkpoint": "external://models/bitnet_b1_58-3B",
+      "projection": "q_proj",
+      "quantized_input": true,
+      "row_count": 3200,
+      "row_importance_scope": "calibration_only",
+      "row_importance_sha256_16": "2499d2e9ce233f75",
+      "seed": 20260717,
+      "selection_activation_samples": 128,
+      "selection_sequence_count": 2,
+      "sequence_disjoint_calibration": true,
+      "sequence_disjoint_calibration_selection_heldout": true,
+      "sequence_length": 256,
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "signal_type": "calibration_lm_loss_gradient_fisher_diag"
+    },
+    {
+      "activation_samples": 512,
+      "activation_sha256_16": "b19b556f370704c3",
+      "activation_shape": "512x3200",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "artifact": "layer0_k_proj_task_signals.npz",
+      "calibration_sequences": 8,
+      "dataset": "C4_cached_task:8x256:quantized_input=True",
+      "gradient_samples": 256,
+      "heldout_activation_samples": 128,
+      "importance_activation_samples": 256,
+      "importance_loss_scope": "selected_calibration_positions",
+      "importance_sequence_count": 4,
+      "layer_index": 0,
+      "model_checkpoint": "external://models/bitnet_b1_58-3B",
+      "projection": "k_proj",
+      "quantized_input": true,
+      "row_count": 3200,
+      "row_importance_scope": "calibration_only",
+      "row_importance_sha256_16": "66ff35f9ad330c51",
+      "seed": 20260717,
+      "selection_activation_samples": 128,
+      "selection_sequence_count": 2,
+      "sequence_disjoint_calibration": true,
+      "sequence_disjoint_calibration_selection_heldout": true,
+      "sequence_length": 256,
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "signal_type": "calibration_lm_loss_gradient_fisher_diag"
+    },
+    {
+      "activation_samples": 512,
+      "activation_sha256_16": "b19b556f370704c3",
+      "activation_shape": "512x3200",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "artifact": "layer0_v_proj_task_signals.npz",
+      "calibration_sequences": 8,
+      "dataset": "C4_cached_task:8x256:quantized_input=True",
+      "gradient_samples": 256,
+      "heldout_activation_samples": 128,
+      "importance_activation_samples": 256,
+      "importance_loss_scope": "selected_calibration_positions",
+      "importance_sequence_count": 4,
+      "layer_index": 0,
+      "model_checkpoint": "external://models/bitnet_b1_58-3B",
+      "projection": "v_proj",
+      "quantized_input": true,
+      "row_count": 3200,
+      "row_importance_scope": "calibration_only",
+      "row_importance_sha256_16": "b94e130c7ce005b2",
+      "seed": 20260717,
+      "selection_activation_samples": 128,
+      "selection_sequence_count": 2,
+      "sequence_disjoint_calibration": true,
+      "sequence_disjoint_calibration_selection_heldout": true,
+      "sequence_length": 256,
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "signal_type": "calibration_lm_loss_gradient_fisher_diag"
+    },
+    {
+      "activation_samples": 512,
+      "activation_sha256_16": "5b98f8fe7f3c0880",
+      "activation_shape": "512x3200",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "artifact": "layer0_o_proj_task_signals.npz",
+      "calibration_sequences": 8,
+      "dataset": "C4_cached_task:8x256:quantized_input=True",
+      "gradient_samples": 256,
+      "heldout_activation_samples": 128,
+      "importance_activation_samples": 256,
+      "importance_loss_scope": "selected_calibration_positions",
+      "importance_sequence_count": 4,
+      "layer_index": 0,
+      "model_checkpoint": "external://models/bitnet_b1_58-3B",
+      "projection": "o_proj",
+      "quantized_input": true,
+      "row_count": 3200,
+      "row_importance_scope": "calibration_only",
+      "row_importance_sha256_16": "348160c94e262f5b",
+      "seed": 20260717,
+      "selection_activation_samples": 128,
+      "selection_sequence_count": 2,
+      "sequence_disjoint_calibration": true,
+      "sequence_disjoint_calibration_selection_heldout": true,
+      "sequence_length": 256,
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "signal_type": "calibration_lm_loss_gradient_fisher_diag"
+    },
+    {
+      "activation_samples": 512,
+      "activation_sha256_16": "c1b2bdc7ab0defc0",
+      "activation_shape": "512x3200",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "artifact": "layer0_up_proj_task_signals.npz",
+      "calibration_sequences": 8,
+      "dataset": "C4_cached_task:8x256:quantized_input=True",
+      "gradient_samples": 256,
+      "heldout_activation_samples": 128,
+      "importance_activation_samples": 256,
+      "importance_loss_scope": "selected_calibration_positions",
+      "importance_sequence_count": 4,
+      "layer_index": 0,
+      "model_checkpoint": "external://models/bitnet_b1_58-3B",
+      "projection": "up_proj",
+      "quantized_input": true,
+      "row_count": 8640,
+      "row_importance_scope": "calibration_only",
+      "row_importance_sha256_16": "d74711bcbd6654ae",
+      "seed": 20260717,
+      "selection_activation_samples": 128,
+      "selection_sequence_count": 2,
+      "sequence_disjoint_calibration": true,
+      "sequence_disjoint_calibration_selection_heldout": true,
+      "sequence_length": 256,
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "signal_type": "calibration_lm_loss_gradient_fisher_diag"
+    },
+    {
+      "activation_samples": 512,
+      "activation_sha256_16": "93a788a4f253e429",
+      "activation_shape": "512x8640",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "artifact": "layer0_down_proj_task_signals.npz",
+      "calibration_sequences": 8,
+      "dataset": "C4_cached_task:8x256:quantized_input=True",
+      "gradient_samples": 256,
+      "heldout_activation_samples": 128,
+      "importance_activation_samples": 256,
+      "importance_loss_scope": "selected_calibration_positions",
+      "importance_sequence_count": 4,
+      "layer_index": 0,
+      "model_checkpoint": "external://models/bitnet_b1_58-3B",
+      "projection": "down_proj",
+      "quantized_input": true,
+      "row_count": 3200,
+      "row_importance_scope": "calibration_only",
+      "row_importance_sha256_16": "27dbb31266a216f3",
+      "seed": 20260717,
+      "selection_activation_samples": 128,
+      "selection_sequence_count": 2,
+      "sequence_disjoint_calibration": true,
+      "sequence_disjoint_calibration_selection_heldout": true,
+      "sequence_length": 256,
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "signal_type": "calibration_lm_loss_gradient_fisher_diag"
+    }
+  ],
+  "cuda_version": "12.4",
+  "device": "cuda:0",
+  "elapsed_seconds": 13.035395383834839,
+  "generated_at": "2026-07-27 00:33:14",
+  "model_load_strategy": "accelerate_device_map",
+  "python": "external://remote210/anaconda3/bin/python",
+  "torch_version": "2.6.0+cu124"
+}

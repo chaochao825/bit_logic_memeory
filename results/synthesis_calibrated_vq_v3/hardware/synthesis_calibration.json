@@ -1,0 +1,46 @@
+{
+  "adaptive_decision": {
+    "approximate_hybrid": "REJECT_TO_DIRECT",
+    "exact_residual_hybrid": "REJECT_TO_DIRECT",
+    "reason": "Both candidates exceed direct mapped area at met timing; the approximate path is also not weight-exact."
+  },
+  "calibration_scope": "One 16x128 q_proj crop under SCC28 TT 0.8V 25C. Observed ratios are screening coefficients, not causal cell costs.",
+  "external_rtl_sim_pass": true,
+  "next_calibration_requirement": "Fit coefficients on a multi-shape, multi-projection synthesis sweep before treating them as transferable predictors.",
+  "observed_met_timing": {
+    "additional_term_savings_for_hybrid_area_break_even": 219.1267836318166,
+    "direct_combinational_area_per_nonzero_term_um2": 10.189745347386172,
+    "exact_area_delta_per_residual_coefficient_um2": 17.196261043478284,
+    "exact_residual_area_delta_pct": 2.9838687152387138,
+    "exact_residual_area_delta_um2": 395.51400400000057,
+    "hybrid_area_delta_pct": 16.845218191934393,
+    "hybrid_area_delta_per_shared_route_um2": 89.31384495999998,
+    "hybrid_area_delta_um2": 2232.8461239999997,
+    "proxy_terms_saved": 16.0
+  },
+  "structural_features": {
+    "compact_head_count": 4,
+    "direct_nonzero_terms": 1186.0,
+    "fallback_block_fraction": 0.8046875,
+    "fallback_blocks": 103,
+    "fallback_nonzero_terms": 1166.0,
+    "groups": 8,
+    "hardwired_block_fraction": 0.1953125,
+    "hardwired_blocks": 25,
+    "hardwired_covered_direct_terms": 20.0,
+    "head_engine_nonzero_terms": 4.0,
+    "head_fanout_square_sum": 319,
+    "hybrid_proxy_terms": 1170.0,
+    "is_synthesis_ppa": 0.0,
+    "max_head_fanout": 17,
+    "mean_head_fanout": 6.25,
+    "precomputed_head_count": 4.0,
+    "residual_nonzero_blocks": 16,
+    "residual_nonzero_coefficients": 23,
+    "rows": 16,
+    "term_reduction": 0.013490725126475533,
+    "vector_dim": 16,
+    "weight_count": 2048
+  },
+  "training_objective": "task_distortion + lambda_head*head_terms + lambda_route*route_count + lambda_fanout*sum(fanout^2) + lambda_residual*residual_terms + lambda_fallback*fallback_terms"
+}

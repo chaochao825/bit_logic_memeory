@@ -1,0 +1,51 @@
+{
+  "claim_boundary": "structural proxy only; no PPA claim",
+  "group_stride": 8,
+  "groups": 8,
+  "provenance": [
+    {
+      "artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_models/layer0_q_proj_d16_kg32_kl4_q2_l32_h0p125_lm_loss_gradient_fisher_diag_s20299609.npz",
+      "projection": "q_proj",
+      "route_sha256_16": "84cb5367c55f339e",
+      "weight_artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_weights/layer0_q_proj_rows256_6d549163a7118ac8.npz",
+      "weight_region_sha256_16": "6d549163a7118ac8"
+    },
+    {
+      "artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_models/layer0_k_proj_d16_kg32_kl4_q2_l32_h0p125_lm_loss_gradient_fisher_diag_s20299609.npz",
+      "projection": "k_proj",
+      "route_sha256_16": "00f550990188d1b7",
+      "weight_artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_weights/layer0_k_proj_rows256_1ec983439078d05d.npz",
+      "weight_region_sha256_16": "1ec983439078d05d"
+    },
+    {
+      "artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_models/layer0_v_proj_d16_kg32_kl4_q2_l32_h0p125_lm_loss_gradient_fisher_diag_s20299609.npz",
+      "projection": "v_proj",
+      "route_sha256_16": "cca941dde4407161",
+      "weight_artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_weights/layer0_v_proj_rows256_3955845c0ef46a79.npz",
+      "weight_region_sha256_16": "3955845c0ef46a79"
+    },
+    {
+      "artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_models/layer0_o_proj_d16_kg32_kl4_q2_l32_h0p125_lm_loss_gradient_fisher_diag_s20299609.npz",
+      "projection": "o_proj",
+      "route_sha256_16": "ad08dd31eb0ec48a",
+      "weight_artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_weights/layer0_o_proj_rows256_a4ec1c3c48792372.npz",
+      "weight_region_sha256_16": "a4ec1c3c48792372"
+    },
+    {
+      "artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_models/layer0_up_proj_d16_kg32_kl4_q2_l32_h0p125_lm_loss_gradient_fisher_diag_s20299609.npz",
+      "projection": "up_proj",
+      "route_sha256_16": "c5ea0d48e78c979e",
+      "weight_artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_weights/layer0_up_proj_rows256_53afd26ffba1612e.npz",
+      "weight_region_sha256_16": "53afd26ffba1612e"
+    },
+    {
+      "artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_models/layer0_down_proj_d16_kg32_kl4_q2_l32_h0p125_lm_loss_gradient_fisher_diag_s20299609.npz",
+      "projection": "down_proj",
+      "route_sha256_16": "f4e6468d016497b9",
+      "weight_artifact": "external://repo-work/synthesis_calibrated_vq_v3/cross_projection_weights/layer0_down_proj_rows256_b14dff744fec0721.npz",
+      "weight_region_sha256_16": "b14dff744fec0721"
+    }
+  ],
+  "row_stride": 16,
+  "rows": 16
+}

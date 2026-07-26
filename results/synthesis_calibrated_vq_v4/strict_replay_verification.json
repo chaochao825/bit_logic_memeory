@@ -1,0 +1,104 @@
+{
+  "activation_split": {
+    "calibration": [
+      0,
+      256
+    ],
+    "heldout": [
+      384,
+      512
+    ],
+    "selection": [
+      256,
+      384
+    ]
+  },
+  "claim": "Strict-metadata replay reproduced every non-timing scientific training field.",
+  "cli_base_seed": 20280163,
+  "derived_final_fit_seed": 20299609,
+  "sequence_split": {
+    "calibration": [
+      0,
+      4
+    ],
+    "heldout": [
+      6,
+      8
+    ],
+    "selection": [
+      4,
+      6
+    ]
+  },
+  "status": "PASS",
+  "task_signal_hashes": [
+    {
+      "activation_sha256_16": "b19b556f370704c3",
+      "projection": "q_proj",
+      "row_importance_sha256_16": "2499d2e9ce233f75"
+    },
+    {
+      "activation_sha256_16": "b19b556f370704c3",
+      "projection": "k_proj",
+      "row_importance_sha256_16": "66ff35f9ad330c51"
+    },
+    {
+      "activation_sha256_16": "b19b556f370704c3",
+      "projection": "v_proj",
+      "row_importance_sha256_16": "b94e130c7ce005b2"
+    },
+    {
+      "activation_sha256_16": "5b98f8fe7f3c0880",
+      "projection": "o_proj",
+      "row_importance_sha256_16": "348160c94e262f5b"
+    },
+    {
+      "activation_sha256_16": "c1b2bdc7ab0defc0",
+      "projection": "up_proj",
+      "row_importance_sha256_16": "d74711bcbd6654ae"
+    },
+    {
+      "activation_sha256_16": "93a788a4f253e429",
+      "projection": "down_proj",
+      "row_importance_sha256_16": "27dbb31266a216f3"
+    }
+  ],
+  "training_replay": {
+    "down_proj": {
+      "derived_final_fit_seed": "20299609",
+      "match": true,
+      "mismatches": {},
+      "scientific_fields_compared": 39
+    },
+    "k_proj": {
+      "derived_final_fit_seed": "20299609",
+      "match": true,
+      "mismatches": {},
+      "scientific_fields_compared": 39
+    },
+    "o_proj": {
+      "derived_final_fit_seed": "20299609",
+      "match": true,
+      "mismatches": {},
+      "scientific_fields_compared": 39
+    },
+    "q_proj": {
+      "derived_final_fit_seed": "20299609",
+      "match": true,
+      "mismatches": {},
+      "scientific_fields_compared": 39
+    },
+    "up_proj": {
+      "derived_final_fit_seed": "20299609",
+      "match": true,
+      "mismatches": {},
+      "scientific_fields_compared": 39
+    },
+    "v_proj": {
+      "derived_final_fit_seed": "20299609",
+      "match": true,
+      "mismatches": {},
+      "scientific_fields_compared": 39
+    }
+  }
+}

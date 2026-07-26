@@ -55,6 +55,32 @@ class HardwiredHybridPlan:
     distortion_type: str
 
 
+@dataclass(frozen=True)
+class HardwareCostConfig:
+    """Screen shared heads with explicit, synthesis-calibratable costs.
+
+    The coefficients are abstract cost units.  They may be populated from a
+    controlled synthesis sweep, but a single mapped design is not sufficient
+    to interpret them as causal cell costs.
+    """
+
+    direct_term_cost: float = 1.0
+    head_term_cost: float = 1.0
+    selector_cost: float = 0.0
+    index_bit_cost: float = 0.0
+    residual_term_cost: float = 1.0
+    preadder_cost: float = 0.0
+    fanout_quadratic_cost: float = 0.0
+    routing_distance_cost: float = 0.0
+    task_error_cost: float = 0.0
+    min_savings: float = 0.0
+
+    def __post_init__(self) -> None:
+        for field, value in self.__dict__.items():
+            if not math.isfinite(value) or value < 0.0:
+                raise ValueError(f"{field} must be finite and non-negative")
+
+
 def _normalized_row_importance(
     row_importance: Optional[np.ndarray],
     rows: int,
@@ -564,6 +590,274 @@ def reconstruct_hybrid_blocks(
             elif kind != ROUTE_FALLBACK:
                 raise ValueError(f"invalid route kind {kind}")
     return reconstructed
+
+
+def _plan_head_codeword(
+    plan: HardwiredHybridPlan,
+    key: tuple[int, int, int],
+) -> np.ndarray:
+    kind, cluster, index = key
+    if kind == ROUTE_GLOBAL:
+        return plan.global_head_codebook[index]
+    if kind == ROUTE_LOCAL:
+        return plan.local_head_codebooks[cluster][index]
+    raise ValueError(f"unsupported plan head kind {kind}")
+
+
+def _plan_head_keys(plan: HardwiredHybridPlan) -> list[tuple[int, int, int]]:
+    keys = [
+        (ROUTE_GLOBAL, -1, index)
+        for index in range(plan.global_head_codebook.shape[0])
+    ]
+    for cluster, codebook in enumerate(plan.local_head_codebooks):
+        keys.extend(
+            (ROUTE_LOCAL, cluster, index)
+            for index in range(codebook.shape[0])
+        )
+    return keys
+
+
+def prune_plan_by_hardware_cost(
+    original_blocks: np.ndarray,
+    plan: HardwiredHybridPlan,
+    config: HardwareCostConfig,
+    *,
+    exact_residual: bool,
+    valid_dims: Optional[Sequence[int]] = None,
+) -> tuple[HardwiredHybridPlan, list[dict[str, object]]]:
+    """Keep a shared head only when its complete cost beats direct logic.
+
+    All routes using a head are accepted or rejected together.  Rejected
+    routes become direct fallback blocks, so exact reconstruction never
+    depends on the screening model.  The routing and fanout terms are
+    structural proxies until calibrated across multiple synthesis cases.
+    """
+    original = vq_core.validate_ternary(original_blocks, "original_blocks")
+    rows, groups, vector_dim = original.shape
+    if plan.route_kind.shape != (rows, groups):
+        raise ValueError("plan and original block shapes do not match")
+    if valid_dims is None:
+        valid = np.full(groups, vector_dim, dtype=np.int32)
+    else:
+        valid = np.asarray(valid_dims, dtype=np.int32)
+        if valid.shape != (groups,) or np.any(valid <= 0) or np.any(valid > vector_dim):
+            raise ValueError("valid_dims contains an invalid group width")
+
+    occurrences: dict[tuple[int, int, int], list[tuple[int, int]]] = {
+        key: [] for key in _plan_head_keys(plan)
+    }
+    for row in range(rows):
+        for group in range(groups):
+            kind = int(plan.route_kind[row, group])
+            if kind == ROUTE_FALLBACK:
+                continue
+            cluster = -1 if kind == ROUTE_GLOBAL else int(plan.group_clusters[group])
+            key = (kind, cluster, int(plan.route_index[row, group]))
+            if key not in occurrences:
+                raise ValueError(f"route references a missing head {key}")
+            occurrences[key].append((row, group))
+
+    global_index_width = (
+        0
+        if plan.global_head_codebook.shape[0] <= 1
+        else math.ceil(math.log2(plan.global_head_codebook.shape[0]))
+    )
+    local_index_widths = [
+        0 if book.shape[0] <= 1 else math.ceil(math.log2(book.shape[0]))
+        for book in plan.local_head_codebooks
+    ]
+    keep: set[tuple[int, int, int]] = set()
+    decisions: list[dict[str, object]] = []
+    savings_by_key: dict[tuple[int, int, int], float] = {}
+    for key in _plan_head_keys(plan):
+        routes = occurrences[key]
+        codeword = _plan_head_codeword(plan, key)
+        route_count = len(routes)
+        direct_terms = sum(
+            int(np.count_nonzero(original[row, group, : int(valid[group])]))
+            for row, group in routes
+        )
+        used_width = max((int(valid[group]) for _, group in routes), default=0)
+        head_terms = int(np.count_nonzero(codeword[:used_width]))
+        index_width = (
+            global_index_width
+            if key[0] == ROUTE_GLOBAL
+            else local_index_widths[key[1]]
+        )
+        residual_terms = 0
+        residual_blocks = 0
+        task_error = 0.0
+        route_rows = []
+        for row, group in routes:
+            width = int(valid[group])
+            difference = (
+                original[row, group, :width].astype(np.int16)
+                - codeword[:width].astype(np.int16)
+            )
+            mismatch_count = int(np.count_nonzero(difference))
+            if exact_residual:
+                residual_terms += mismatch_count
+                residual_blocks += int(mismatch_count > 0)
+            else:
+                task_error += float(plan.block_error[row, group])
+            route_rows.append(row)
+        if route_rows:
+            median_row = float(np.median(np.asarray(route_rows, dtype=np.float64)))
+            routing_distance = float(
+                sum(abs(float(row) - median_row) for row in route_rows)
+            )
+        else:
+            routing_distance = 0.0
+
+        direct_cost = config.direct_term_cost * direct_terms
+        head_cost = config.head_term_cost * head_terms
+        selector_cost = config.selector_cost * route_count
+        index_cost = config.index_bit_cost * route_count * index_width
+        residual_cost = config.residual_term_cost * residual_terms
+        preadder_cost = config.preadder_cost * residual_blocks
+        fanout_cost = config.fanout_quadratic_cost * route_count * route_count
+        routing_cost = config.routing_distance_cost * routing_distance
+        distortion_cost = config.task_error_cost * task_error
+        shared_cost = (
+            head_cost
+            + selector_cost
+            + index_cost
+            + residual_cost
+            + preadder_cost
+            + fanout_cost
+            + routing_cost
+            + distortion_cost
+        )
+        savings = direct_cost - shared_cost
+        accepted = bool(route_count > 0 and savings > config.min_savings)
+        if accepted:
+            keep.add(key)
+        savings_by_key[key] = savings
+        decisions.append(
+            {
+                "route_kind": key[0],
+                "source_cluster": key[1],
+                "old_head_index": key[2],
+                "route_count": route_count,
+                "direct_terms": direct_terms,
+                "head_terms": head_terms,
+                "residual_terms": residual_terms,
+                "residual_blocks": residual_blocks,
+                "route_index_width": index_width,
+                "routing_distance": routing_distance,
+                "task_error": task_error,
+                "direct_cost": direct_cost,
+                "head_cost": head_cost,
+                "selector_cost": selector_cost,
+                "index_cost": index_cost,
+                "residual_cost": residual_cost,
+                "preadder_cost": preadder_cost,
+                "fanout_cost": fanout_cost,
+                "routing_cost": routing_cost,
+                "distortion_cost": distortion_cost,
+                "shared_cost": shared_cost,
+                "savings": savings,
+                "decision": "KEEP_SHARED" if accepted else "FALLBACK_DIRECT",
+                "exact_residual": exact_residual,
+                "cost_model_scope": "structural_screening_not_ppa",
+            }
+        )
+
+    global_map: dict[int, int] = {}
+    global_entries = []
+    global_source_ids = []
+    for old_index, codeword in enumerate(plan.global_head_codebook):
+        key = (ROUTE_GLOBAL, -1, old_index)
+        if key in keep:
+            global_map[old_index] = len(global_entries)
+            global_entries.append(codeword)
+            global_source_ids.append(int(plan.global_head_source_ids[old_index]))
+    local_maps: list[dict[int, int]] = []
+    local_entries: list[list[np.ndarray]] = []
+    local_source_ids: list[list[int]] = []
+    for cluster, codebook in enumerate(plan.local_head_codebooks):
+        mapping: dict[int, int] = {}
+        entries: list[np.ndarray] = []
+        source_ids: list[int] = []
+        for old_index, codeword in enumerate(codebook):
+            key = (ROUTE_LOCAL, cluster, old_index)
+            if key in keep:
+                mapping[old_index] = len(entries)
+                entries.append(codeword)
+                source_ids.append(int(plan.local_head_source_ids[cluster][old_index]))
+        local_maps.append(mapping)
+        local_entries.append(entries)
+        local_source_ids.append(source_ids)
+
+    route_kind = np.full((rows, groups), ROUTE_FALLBACK, dtype=np.int8)
+    route_index = np.zeros((rows, groups), dtype=np.int32)
+    for row in range(rows):
+        for group in range(groups):
+            kind = int(plan.route_kind[row, group])
+            old_index = int(plan.route_index[row, group])
+            if kind == ROUTE_GLOBAL and old_index in global_map:
+                route_kind[row, group] = kind
+                route_index[row, group] = global_map[old_index]
+            elif kind == ROUTE_LOCAL:
+                cluster = int(plan.group_clusters[group])
+                if old_index in local_maps[cluster]:
+                    route_kind[row, group] = kind
+                    route_index[row, group] = local_maps[cluster][old_index]
+
+    fallback = route_kind == ROUTE_FALLBACK
+    fallback_blocks = np.where(fallback[:, :, None], original, 0).astype(np.int8)
+    kept_metadata = []
+    for key in sorted(keep):
+        kind, cluster, old_index = key
+        source_id = (
+            int(plan.global_head_source_ids[old_index])
+            if kind == ROUTE_GLOBAL
+            else int(plan.local_head_source_ids[cluster][old_index])
+        )
+        kept_metadata.append(
+            (kind, cluster, source_id, len(occurrences[key]), savings_by_key[key])
+        )
+    compact = HardwiredHybridPlan(
+        global_head_codebook=(
+            np.stack(global_entries).astype(np.int8)
+            if global_entries
+            else np.zeros((0, vector_dim), dtype=np.int8)
+        ),
+        global_head_source_ids=np.asarray(global_source_ids, dtype=np.int32),
+        local_head_codebooks=tuple(
+            np.stack(entries).astype(np.int8)
+            if entries
+            else np.zeros((0, vector_dim), dtype=np.int8)
+            for entries in local_entries
+        ),
+        local_head_source_ids=tuple(
+            np.asarray(values, dtype=np.int32) for values in local_source_ids
+        ),
+        group_clusters=plan.group_clusters.copy(),
+        route_kind=route_kind,
+        route_index=route_index,
+        fallback_blocks=fallback_blocks,
+        block_error=np.where(fallback, 0.0, plan.block_error),
+        hamming_fraction=np.where(fallback, 0.0, plan.hamming_fraction),
+        selected_source_kind=np.asarray(
+            [item[0] for item in kept_metadata], dtype=np.int8
+        ),
+        selected_source_cluster=np.asarray(
+            [item[1] for item in kept_metadata], dtype=np.int32
+        ),
+        selected_source_id=np.asarray(
+            [item[2] for item in kept_metadata], dtype=np.int32
+        ),
+        selected_frequency=np.asarray(
+            [item[3] for item in kept_metadata], dtype=np.int64
+        ),
+        selected_reuse_score=np.asarray(
+            [item[4] for item in kept_metadata], dtype=np.float64
+        ),
+        max_hamming_fraction=plan.max_hamming_fraction,
+        distortion_type=plan.distortion_type,
+    )
+    return compact, decisions
 
 
 def hybrid_rate_accounting(

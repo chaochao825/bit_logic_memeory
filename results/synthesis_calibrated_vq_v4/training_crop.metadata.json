@@ -1,0 +1,18 @@
+{
+  "activation_split": {
+    "calibration_fraction": 0.5,
+    "heldout_fraction": 0.25,
+    "selection_fraction": 0.25,
+    "selection_uses_heldout": false
+  },
+  "case_count": 6,
+  "claim_boundary": "task-aware means LM-loss-gradient row weighting; this is not end-to-end QAT",
+  "failure_count": 0,
+  "failures": [],
+  "joint_score": {
+    "lambda_fallback": 0.05,
+    "lambda_head": 0.01,
+    "lambda_rate": 0.02,
+    "selection_split": "selection"
+  }
+}

@@ -1,0 +1,581 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{threeparttable}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\graphicspath{{../figures/}}
+
+\definecolor{routeblue}{HTML}{0072B2}
+\definecolor{routegreen}{HTML}{009E73}
+\definecolor{routeorange}{HTML}{D55E00}
+\definecolor{routegray}{HTML}{666666}
+
+\begin{document}
+
+\title{When Does Sharing Survive Synthesis?\\
+A Characterization of Fixed Ternary BitNet Weights}
+
+\author{\IEEEauthorblockN{Anonymous Authors}
+\IEEEauthorblockA{Artifact-backed research draft}}
+
+\maketitle
+
+\begin{abstract}
+Native ternary language models remove multiplier precision but do not answer how
+their fixed weights should be represented in hardware. We characterize three
+different opportunities on deterministic 256-row crops from six layer-0
+projections of a BitNet b1.58 3B checkpoint: complete-stream compression,
+task-weighted approximation, and exact logic reuse. A versioned hybrid codec
+round-trips all source trits. Its exact stream is below 1.58 bit/weight only for
+K, but it beats a measured direct lossless ternary stream in zero of six
+projections. Sequence-disjoint calibration selects sparse corrections adding
+0.060--0.071 bit/weight for Q, K, and V. The six predeclared bases are reported
+once on final test; among correction candidates, only selected K is evaluated
+there and reaches NMSE $6.31\times10^{-4}$ at 1.525 bit/weight.
+Weighted low-rank factors require rank 64--96 and an estimated 2.16--3.24
+bit/weight. Exact routes occur in 90.5--97.0\% of non-overlapping Q/K/V
+$16\times128$ windows, yet only 0.5--3.5\% have a positive exact-term proxy.
+Chisel-generated direct, approximate, and exact-residual RTL passes independent
+simulation and generic synthesis. Verified pre-layout standard-cell mapping
+on five matched crops spans $-17.298\%$ to $+17.941\%$ area change with nearly
+unchanged critical paths. Generic-cell ties do not guarantee mapped ties, and
+exact algebraic cancellation is not always recovered by the mapper. These results
+separate lossy functional
+redundancy from exact circuit regularity and support synthesis-gated regional
+selection with direct fallback, not a global compression claim.
+\end{abstract}
+
+\begin{IEEEkeywords}
+BitNet, ternary neural networks, vector quantization, fixed-weight logic,
+hardware-aware compression, logic synthesis
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+BitNet b1.58 constrains weights to $\{-1,0,+1\}$, matching the information
+content of a uniform trit, $\log_2 3\approx1.585$ bits, while preserving useful
+language-model quality when trained natively~\cite{ma2024bitnet,ma2025bitnet2b4t}.
+The representation also removes general multiplication: a fixed weight selects
+addition, subtraction, or no contribution. This simplicity creates two very
+different implementation paths. A programmable engine stores packed trits and
+reads or decodes them at runtime. A fixed-model engine can instead specialize
+the datapath and routing for one checkpoint.
+
+Fixed-weight specialization is established prior art. Unrolled ternary networks
+embed known weights in pruned adder trees and routing~\cite{tridgell2019unrolling};
+LUTNet and LogicNets co-design quantized networks with FPGA logic
+resources~\cite{wang2019lutnet,umuroglu2020logicnets}. More recently, TOM maps
+ternary contents to standard-cell combinational ROM and relies on synthesis
+common-subexpression elimination~\cite{guan2026tom}. Ternary LUT accelerators
+and generators explore another point in the flexibility-cost space
+~\cite{huang2025tenet,geens2026lutaccelerators,oh2026tsar}. We therefore do not
+claim direct hardwiring, logic ROM, or synthesis factoring as new.
+
+The unresolved issue is what additional structure remains after the weights are
+already ternary. A channel-frequency audit can make a transformer matrix look
+nearly random. That observation rejects locality or spectral smoothness along
+that ordering, but it does not imply that all forms of compression are absent.
+Vector quantization (VQ) can exploit short-vector distributions and nonzero
+distortion; activation- or Hessian-aware objectives can exploit functionally
+insensitive error directions~\cite{frantar2022gptq,lin2023awq,vanbaalen2024gptvq}.
+Conversely, exact COPY/NEG relations can exist locally without reducing mapped
+area once preadders, fanout, selectors, and routing are included.
+
+This paper asks a narrower, falsifiable question: \emph{for native ternary
+BitNet weights, which apparent redundancy survives complete byte accounting,
+sequence-disjoint final-test distortion, and standard-cell synthesis?}
+Figure~\ref{fig:flow}
+shows the evidence flow. Its central rule is that results in one domain cannot
+be silently promoted into another.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  node distance=5mm and 8mm,
+  box/.style={draw, rounded corners=1.5pt, minimum height=8mm, align=center, inner sep=4pt},
+  route/.style={box, minimum width=31mm},
+  metric/.style={box, minimum width=29mm},
+  arrow/.style={-{Latex[length=2mm]}, line width=0.7pt}
+]
+\node[box, fill=routegray!9, minimum width=27mm] (w) {Fixed ternary $W$\\$\{-1,0,+1\}^{M\times N}$};
+\node[route, fill=routeblue!10, right=of w, yshift=11mm] (direct) {Direct add/sub/skip\\exact fallback};
+\node[route, fill=routegreen!10, right=of w] (vq) {Task-aware VQ\\+ sparse correction};
+\node[route, fill=routeorange!10, right=of w, yshift=-11mm] (reuse) {COPY/NEG/CSE\\+ exact residual};
+\node[metric, fill=routeblue!8, right=16mm of direct] (rate) {Complete stream\\bit/weight};
+\node[metric, fill=routegreen!8, right=16mm of vq] (quality) {Selection / final-test\\output NMSE};
+\node[metric, fill=routeorange!8, right=16mm of reuse] (hw) {Mapped area/delay\\vs. direct};
+\node[box, fill=routegray!10, right=14mm of quality, minimum width=29mm] (gate) {Regional decision\\accept or direct fallback};
+\draw[arrow] (w) -- (direct);
+\draw[arrow] (w) -- (vq);
+\draw[arrow] (w) -- (reuse);
+\draw[arrow] (direct) -- (rate);
+\draw[arrow] (vq) -- (quality);
+\draw[arrow] (reuse) -- (hw);
+\draw[arrow] (rate.east) -| (gate.north);
+\draw[arrow] (quality) -- (gate);
+\draw[arrow] (hw.east) -| (gate.south);
+\end{tikzpicture}
+\caption{Evidence-separated flow. Rate is measured from complete serialized
+bytes, quality on activations excluded from fitting, and hardware against a
+matched direct RTL baseline. An uncertain or regressive route falls back to
+direct add/sub/skip logic.}
+\label{fig:flow}
+\end{figure*}
+
+The contributions are empirical and bounded:
+\begin{itemize}[leftmargin=*]
+  \item We formalize why random-looking ternary weights can remain VQ-compressible
+  at nonzero task distortion while exact differential reuse decays exponentially
+  with segment length.
+  \item We implement an auditable hybrid codec and compare it with a measured
+  direct ternary codec on six projections, including sparse and low-rank
+  correction ablations with a disjoint activation split.
+  \item We generate synthesizable Chisel RTL for direct, approximate codebook,
+  and exact-residual realizations, validate them independently, and measure
+  selected crops in a matched standard-cell flow.
+  \item We retain the negative results: exact hybrid coding never beats direct
+  lossless coding in the tested set, relation incidence poorly predicts
+  structural benefit, and the fitted synthesis surrogate is not transferable.
+\end{itemize}
+
+\section{Background and Related Work}
+
+\subsection{Task-Aware Scalar and Vector Quantization}
+
+Second-order post-training quantizers allocate error according to layer-output
+sensitivity rather than treating all entries equally. GPTQ uses approximate
+second-order information~\cite{frantar2022gptq}; AWQ identifies salient channels
+through activations~\cite{lin2023awq}. GPTVQ extends this principle to vectors and
+reports improved rate-quality behavior as vector dimension grows
+~\cite{vanbaalen2024gptvq}. AQLM composes multiple learned codebooks and jointly
+optimizes transformer blocks~\cite{egiazarian2024aqlm}.
+
+Randomness does not defeat VQ by itself. QuIP\# first applies incoherence
+processing, then exploits the resulting ball-shaped sub-Gaussian geometry with
+lattice codebooks~\cite{tseng2024quipsharp}. QTIP increases effective VQ
+dimension with trellis codes and explicitly considers lookup and computed
+decoders~\cite{tseng2024qtip}. These methods demonstrate that a source need not
+be smooth in its original coordinate order to admit favorable lossy shaping.
+Their transforms and runtime decoders, however, are not free in a fixed ternary
+fabric.
+
+\subsection{Sparse and Low-Rank Error Protection}
+
+SpQR and SqueezeLLM isolate outliers or sensitive values in sparse formats while
+quantizing the dense bulk~\cite{dettmers2023spqr,kim2024squeezellm}. Low-rank plus
+quantized decompositions provide a complementary hypothesis: important error
+may concentrate in a small subspace. LQ-LoRA, CALDERA, and QERA optimize variants
+of $W\approx Q+LR$, including data-aware objectives
+~\cite{guo2024lqlora,saha2024caldera,zhang2024qera}. These are established
+components. Our contribution is their measured behavior when $W$ is already
+ternary and the correction follows an approximate ternary codebook.
+
+\subsection{Fixed-Weight and Ternary Hardware}
+
+Unrolling TNN stores weights in a specialized adder-tree topology
+~\cite{tridgell2019unrolling}. LogicNets highlights that truth-table cost grows
+rapidly with fan-in and that post-synthesis cost can differ sharply from an
+analytical LUT model~\cite{umuroglu2020logicnets}. TOM targets ternary BitNet
+with standard-cell ROM and synthesis factoring~\cite{guan2026tom}. TENET and
+T-SAR instead retain programmable or dynamically generated LUT behavior
+~\cite{huang2025tenet,oh2026tsar}; the ISPASS generator systematically maps the
+ternary LUT design space and shows that activation datatype changes whether LUT
+reuse pays~\cite{geens2026lutaccelerators}. CodeGEMM similarly shows that
+codebook arithmetic and data movement must be co-designed rather than inferred
+from model bits alone~\cite{park2025codegemm}. Our direct implementation is a
+baseline within this established lineage.
+
+\section{Problem Formulation}
+
+Let $W\in\{-1,0,+1\}^{M\times N}$ be fixed after training and
+$y=Wx$. Dual-rail encoding is
+\begin{align}
+ p_{ij}&=\mathbf{1}[W_{ij}=+1], &
+ n_{ij}&=\mathbf{1}[W_{ij}=-1],\\
+ W&=p-n.&&
+\end{align}
+The direct fabric adds $x_j$, subtracts it, or removes the path. It is exact but
+its cost scales with nonzero terms, reduction trees, and wiring.
+
+We keep three objectives separate. For an encoded byte stream $s$, complete
+rate is
+\begin{equation}
+ R_{\mathrm{stream}}=\frac{8|s|}{MN}.
+\end{equation}
+It includes headers, codebooks, assignments, direct fallback, residuals,
+alignment, and checksums. For sequence-disjoint final-test activations $X_h$,
+layer-output distortion is
+\begin{equation}
+ D_h(W,\widehat W)=
+ \frac{\|X_h(W-\widehat W)^T\|_F^2}
+ {\|X_hW^T\|_F^2}.
+ \label{eq:nmse}
+\end{equation}
+Mapped hardware cost is measured relative to direct RTL under identical source
+closure, library, clock, reset, and compiler settings.
+
+\subsection{What VQ Exploits in a Random-Looking Matrix}
+
+Lossless and lossy claims have different limits. An independent uniform ternary
+source needs $\log_2 3$ bit/trit for exact reconstruction~\cite{shannon1948communication}.
+Under ternary Hamming distortion $D$, its symmetric rate-distortion function is
+\begin{equation}
+ R(D)=\log_2 3-H_2(D)-D,\quad 0\le D\le 2/3,
+ \label{eq:rd}
+\end{equation}
+so any tolerated nonzero distortion lowers the rate. More importantly, the
+model uses an anisotropic metric. For error $E=W-\widehat W$ and calibration
+activations $X_c$,
+\begin{equation}
+ \|X_cE^T\|_F^2=\mathrm{tr}(E X_c^TX_c E^T).
+ \label{eq:taskmetric}
+\end{equation}
+Input covariance and row-level Fisher weights make errors in some directions
+cheaper than others. VQ can therefore use marginal skew, short-vector joint
+statistics, approximate geometric concentration, task anisotropy, and codebook
+amortization without channel-order smoothness or exact repeats.
+
+\subsection{Why Exact Differential Reuse Is Local}
+
+For independent length-$d$ ternary segments with probabilities
+$(p_-,p_0,p_+)$, exact COPY and NEG probabilities are
+\begin{align}
+ P_{\mathrm{copy}}(d)&=(p_-^2+p_0^2+p_+^2)^d,\\
+ P_{\mathrm{neg}}(d)&=(2p_-p_+ + p_0^2)^d.
+\end{align}
+The events overlap only for two all-zero segments, hence
+\begin{equation}
+ P_{\mathrm{reuse}}=P_{\mathrm{copy}}+P_{\mathrm{neg}}-p_0^{2d}.
+ \label{eq:reuseprob}
+\end{equation}
+For uniform trits, this is $2\cdot3^{-d}-3^{-2d}$, which decays
+exponentially. Candidate count also overstates realizable benefit because each
+segment can participate in one pair and hardware pays preadder, width, fanout,
+and routing costs.
+
+\section{Representations and Decision Policy}
+
+\subsection{Task-Aware Hierarchical VQ}
+
+Rows are partitioned into vectors $b_i\in\{-1,0,+1\}^d$. A shared codebook and
+small local codebooks propose centroids; frequent high-quality heads may be
+hardwired while unmatched blocks remain direct. The fitted base reconstructs
+$\widehat W_0$. Training uses only calibration activation and row-importance
+statistics. A sparse correction selects entries of
+$E=W-\widehat W_0$ with the largest calibration-weighted output-error score.
+Exact mode stores all remaining errors; approximate mode stops at a declared
+budget.
+
+The low-rank ablation instead fits quantized factors $UV^T$ to $E$ after
+left- and right-weighting by row importance and activation second moments. It
+charges $r(M+N)b+64$ bits for two $b$-bit factors and two FP32 scales. This is an
+analytical factor payload, not a complete low-rank stream.
+
+\subsection{Exact Pair Fusion and Direct Fallback}
+
+Within a row tile, exact segments satisfy $W_{:,j}=W_{:,i}$ or
+$W_{:,j}=-W_{:,i}$. Their contributions become
+\begin{align}
+ W_{:,i}x_i+W_{:,j}x_j &= W_{:,i}(x_i+x_j),\\
+ W_{:,i}x_i-W_{:,i}x_j &= W_{:,i}(x_i-x_j).
+\end{align}
+Every column is matched at most once. Approximate codebook routes add a sparse
+residual to recover exact source behavior when required. Unmatched or rejected
+regions use direct add/sub/skip RTL.
+
+The intended regional policy minimizes
+\begin{equation}
+ D_{\mathrm{task}}+\lambda R_{\mathrm{complete}}
+ +\mu A_{\mathrm{mapped}}+\nu T_{\mathrm{mapped}},
+ \label{eq:objective}
+\end{equation}
+subject to exact reconstruction or a declared quality gate. An exploratory V3
+synthesis surrogate is not used for V4 acceptance because leave-one-case-out
+validation on its seven exact-versus-direct comparisons does not establish
+transfer.
+
+\section{Experimental Methodology}
+
+\subsection{Weights and Task Signals}
+
+We use a cached BitNet b1.58 3B checkpoint and deterministic uniformly sampled
+256 output rows from layer 0. Q, K, V, O, and Up crops are $256\times3200$;
+Down is $256\times8640$. Every source artifact records its tensor and region
+hash and validates values in $\{-1,0,+1\}$. The task-signal artifacts contain
+512 activations and diagonal language-model-loss gradient/Fisher row weights
+from eight cached C4 sequences. Four full sequences supply 256 calibration
+positions and all gradient/Fisher estimates, two disjoint sequences supply 128
+selection positions, and two further disjoint sequences supply 128 final-test
+positions. The manifest records activation boundaries $[0,256)$, $[256,384)$,
+$[384,512)$ and sequence boundaries $[0,4)$, $[4,6)$, $[6,8)$.
+
+The fixed VQ configuration uses $d=16$, a global codebook of 32, local
+codebooks of four, at most 32 hardwired heads, maximum Hamming fraction 0.125,
+with base seed 20280163 and derived final-fit seed 20299609. Sparse budgets are
+0, 0.25, 0.5, 0.75, 1.0, 1.25, and 100\%
+of weights; selection never uses final-test activations. Weighted low-rank factors
+use 8 bits and ranks 1, 2, 4, 8, 16, 32, 64, 96, 128, 192, and 256.
+
+\subsection{Hardware Protocol}
+
+The hardware scan uses non-overlapping $16\times128$ windows. Chisel 7.11.0
+generates direct, approximate hierarchical-VQ, and exact-residual modules with
+8-bit signed activations, 16-bit accumulators, synchronous active-low reset, and
+flat compatible ports. Independent testbenches compare the three RTL variants
+with Python for 100 random vectors plus zero, extrema, alternating-sign, and
+sparse cases.
+
+Across six projection cases, 18 Verilator lint runs, six three-way Icarus
+simulations, and 18 Yosys synthesis runs pass. Selected direct-matched crops are
+then mapped with Design Compiler using SCC28 TT, 0.8~V, 25$^\circ$C, a 6~ns
+clock, verified \texttt{compile\_ultra -no\_autoungroup}, default effort, and no
+area constraint. Each run uses a one-file source closure. Reported
+area and delay are pre-layout synthesis estimates, not signoff PPA. Vectorless
+power is excluded from claims.
+
+\section{Results}
+
+\subsection{Complete Rate, Selection, and Final-Test Distortion}
+
+Table~\ref{tab:codec} separates direct lossless coding from no-residual and
+exact hybrid streams. Only the K exact hybrid rate is below 1.58 bit/weight, and
+all six exact hybrid streams are larger than direct lossless coding. The broad
+lossless-compression claim is therefore Negative. The VQ base can nevertheless
+have low task distortion, especially for O, Up, and Down, illustrating why
+source rate and functional distortion must not be conflated.
+
+\begin{table}[t]
+\centering
+\caption{Complete codec rate and fixed VQ-base final-test distortion. All rates are
+measured bit/weight; exact hybrid streams reconstruct the source.}
+\label{tab:codec}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrr}
+\toprule
+Proj. & Direct & VQ base & Exact hybrid & Base NMSE \\
+\midrule
+Q    & 1.4242 & 1.5252 & 1.6069 & $6.51\!\times\!10^{-3}$ \\
+K    & 1.3800 & 1.4648 & 1.5464 & $2.98\!\times\!10^{-3}$ \\
+V    & 1.4133 & 1.5371 & 1.6145 & $4.31\!\times\!10^{-3}$ \\
+O    & 1.5717 & 1.7149 & 1.7196 & $9.95\!\times\!10^{-5}$ \\
+Up   & 1.5843 & 1.7086 & 1.7134 & $2.30\!\times\!10^{-4}$ \\
+Down & 1.5917 & 1.7122 & 1.7126 & $2.89\!\times\!10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:ratequality} reports selection NMSE for every measured
+sparse-residual stream. At the $10^{-3}$ selection gate, K reaches 1.52522
+bit/weight, while Q and V require 1.59660 and 1.60734 bit/weight. Only the K
+correction candidate is therefore admitted to final-test evaluation; it obtains
+NMSE $6.31\times10^{-4}$. Each fixed, predeclared VQ base is separately reported
+once on final test and is not selected using that metric. O, Up, and Down already
+pass the selection gate without correction but their VQ containers are larger
+than the rate anchor.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{rate_quality_complete_stream.pdf}
+\caption{Measured complete-stream rate versus selection layer-output NMSE. The
+star is the only correction-candidate final-test evaluation (K). Exact zero-NMSE points are shown at
+the $10^{-8}$ plotting floor. The dashed line is 1.58 bit/weight; the dotted line
+is the declared NMSE gate.}
+\label{fig:ratequality}
+\end{figure}
+
+\subsection{Sparse Correction Beats Dense Low Rank Here}
+
+For Q, K, and V, Table~\ref{tab:correction} chooses the lowest-rate sparse point
+and lowest-rank factor point below $10^{-3}$ selection NMSE. Sparse correction
+adds only 0.060--0.071 bit/weight. Low-rank correction needs rank 64--96 and
+2.16--3.24 bit/weight before container overhead. For O, Up, and Down, the VQ
+base already passes the gate, so no correction is preferred. The result does not
+invalidate low-rank correction generally; it rejects dense global $UV^T$ as the
+default for these native-ternary residuals.
+
+\begin{table}[t]
+\centering
+\caption{Correction selected to meet selection NMSE $<10^{-3}$. Sparse
+$\Delta R$ is a complete-stream delta; low-rank rate is a factor estimate.}
+\label{tab:correction}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{Sparse} & \multicolumn{2}{c}{Low rank} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Proj. & Fraction & $\Delta R$ & Rank & $\Delta R$ \\
+\midrule
+Q & 1.00\% & 0.0714 & 96 & 3.2401 \\
+K & 0.75\% & 0.0604 & 64 & 2.1601 \\
+V & 1.00\% & 0.0703 & 96 & 3.2401 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{low_rank_vs_sparse.pdf}
+\caption{Correction rate required to cross the $10^{-3}$ selection NMSE gate.
+The sparse bars are measured stream deltas; low-rank bars count quantized
+factors and two FP32 scales and are therefore optimistic.}
+\label{fig:correction}
+\end{figure}
+
+\subsection{Exact Relations Rarely Imply Positive Structure}
+
+Figure~\ref{fig:windows} contrasts two statistics across non-overlapping
+$16\times128$ windows. Q, K, and V contain at least one exact codebook/direct
+route in 97.0\%, 90.5\%, and 95.25\% of windows. Yet only 0.5\%, 3.0\%, and
+3.5\% have a positive exact-term proxy after residual and preadder terms. O, Up,
+and Down expose still less opportunity. The presence of an exact relation is
+therefore a weak screening feature, not a hardware conclusion.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{window_reuse_opportunity.pdf}
+\caption{Incidence of any exact route versus a positive exact structural term
+proxy. The green bars are explicitly a proxy and not synthesis PPA.}
+\label{fig:windows}
+\end{figure}
+
+\subsection{Mapped Hardware Is Localized}
+
+Table~\ref{tab:dc} and Fig.~\ref{fig:dc} compare exact-residual RTL with direct
+RTL on five selected $16\times128$ crops. O has no exact route and maps
+identically, showing no irreducible exact-wrapper overhead. Q is nearly neutral:
+its exact netlist has 39 fewer cells but $0.080\%$ more area, directly showing
+that cell count is not an area metric. Up ties in generic Yosys cells but maps to
+$0.149\%$ more area and a $1.262\%$ longer path. K incurs $17.941\%$ more area;
+the direct form exposes more constant-output folding than the algebraically
+equivalent exact-residual form. V is the localized positive case: total mapped
+area falls $17.298\%$ and path changes $-0.050\%$, although mapped cells increase
+by 574. Its combinational area falls from 9952.49 to 8027.71~$\mu$m$^2$, so the
+saving comes from Boolean restructuring and a smaller-cell mix, not cell removal.
+
+\begin{table}[t]
+\centering
+\caption{Pre-layout DC comparison for exact-residual $16\times128$ crops.}
+\label{tab:dc}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Case & Exact blocks & Resid. & Cell $\Delta$ & Area $\Delta$ & Path $\Delta$ \\
+\midrule
+K & 39 & 47 & $+3281$ & $+17.941\%$ & $-0.102\%$ \\
+O & 0 & 0 & $0$ & $0.000\%$ & $0.000\%$ \\
+Q & 2 & 4 & $-39$ & $+0.080\%$ & $+0.141\%$ \\
+Up & 6 & 7 & $+23$ & $+0.149\%$ & $+1.262\%$ \\
+V & 20 & 29 & $+574$ & $-17.298\%$ & $-0.050\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{dc_exact_area_delta.pdf}
+\caption{Exact-residual standard-cell area change relative to matched direct
+RTL. Negative is smaller. These are selected crops; the V result is a local
+mapped opportunity rather than a layer-wide claim.}
+\label{fig:dc}
+\end{figure}
+
+The exploratory V3 nonnegative ridge model was fitted to seven
+exact-versus-direct comparisons, not 19 independent paired cases. Its training
+$R^2=0.420$, leave-one-case-out area MAE 240.61~$\mu$m$^2$, and sign accuracy
+0.714 reject transfer to unsynthesized tiles. V4 therefore uses no surrogate to
+accept a route: structural screening produces finalists, matched synthesis
+audits them, and all uncertain regions fall back direct.
+
+\section{Discussion}
+
+\subsection{What Information Does PQ/VQ Use?}
+
+The experiments answer the motivating question directly. PQ/VQ does not need a
+low-frequency channel signal. It uses a lossy partition of short vectors, shared
+codebook amortization, and a model-dependent metric. Even an independent source
+has a nontrivial rate-distortion curve; calibration covariance further makes
+some errors cheap. This is why Q/K/V can recover selection output quality with a
+small sparse correction despite poor exact reconstruction. Product or additive
+codebooks can enlarge the implicit reconstruction set, but their indices,
+centroids, selectors, and compute paths must be charged.
+
+The decomposition $W=W_{\mathrm{bulk}}+W_{\mathrm{sensitive}}$ is more useful
+than a literal random-plus-low-rank assumption. In our data,
+$W_{\mathrm{sensitive}}$ is economically represented by sparse corrections.
+The dense low-rank route reaches the quality gate only after its rate exceeds
+the original ternary source rate. A blockwise low-rank route could still be
+considered where a regional singular spectrum decays rapidly, but it needs a
+predeclared rate and hardware gate.
+
+\subsection{Is Differential Logic Theoretically Impossible?}
+
+No. Direct hardwiring is always constructible and is supported by prior FPGA and
+standard-cell work~\cite{tridgell2019unrolling,guan2026tom}. What fails is the
+stronger universal expectation that exact differential sharing will compress a
+random-like matrix or reduce mapped area. Equation~\ref{eq:reuseprob} predicts
+exponential decay of long exact matches. At short lengths, candidate matches can
+be numerous, but our synthesis results show that constants and tool-level
+factoring can make the exact K form substantially worse, while a different
+decomposition lets the mapper reduce combinational area for the selected V
+crop. Q is nearly neutral and O collapses exactly. Exact differential logic is
+therefore a conditional local optimization, not an impossible method and not a
+general source code.
+
+\subsection{Implications for a Next-Generation Codec/Fabric}
+
+A defensible next design is
+\begin{equation}
+ \widehat W=W_{\mathrm{VQ}}+S_{\mathrm{sensitive}}
+ +UV^T_{\mathrm{optional}}+W_{\mathrm{direct\ fallback}}.
+\end{equation}
+The sparse term is currently the default correction. Low rank is enabled only
+after regional spectral and rate gates. Exact COPY/NEG or Signed-CSE routes are
+enabled only after mapped validation or a future surrogate with demonstrated
+grouped transfer. The codebook training objective should include task
+distortion, complete selector/index rate, preadder count, fanout, routing
+distance, and fallback cost. A hardware-aware loss without a complete decoder
+and mapping path remains an optimistic proxy.
+
+\section{Limitations}
+
+This study is intentionally not a full-model quality or silicon result. It uses
+one checkpoint, layer 0, and deterministic 256-row crops; the six projections
+do not establish behavior across all layers. Final-test layer-output NMSE is not
+perplexity or downstream accuracy. The VQ configuration is fixed rather than an
+exhaustive training sweep. Sparse streams are complete, whereas low-rank rates
+are factor-only estimates. Standard-cell evidence covers selected
+$16\times128$ crops at one library corner, one 6~ns target, and no placement or
+routing. Delay and area are pre-layout; power is not claimed. Finally, no
+layer-wide integrated selector has yet been synthesized. These limits prohibit
+claims of full-layer area, power, timing, or compression improvement.
+
+\section{Conclusion}
+
+Random-looking ternary weights are not information-free. They can retain lossy,
+task-weighted VQ opportunity even when channel locality and long exact matches
+are absent. In the evaluated BitNet crops, sparse sensitive correction is much
+more rate-efficient than dense low rank, but exact hybrid coding never beats a
+measured direct lossless ternary stream. Exact logic relations are widespread
+enough to detect in Q/K/V windows yet rarely positive under even a structural
+cost proxy, and mapped behavior remains strongly case dependent. The resulting
+verdict is Mixed: fixed ternary hardwiring is feasible, task-aware approximation
+is useful, and exact differential reuse is localized. Future work should expand
+the synthesis corpus and full-model quality evaluation before replacing direct
+fallback with a learned hardware selector.
+
+\label{ReferencesStart}
+\bibliographystyle{ieeetr}
+\bibliography{ref}
+
+\end{document}

@@ -1,0 +1,4 @@
+method,rank,factor_bits,correction_payload_bits,correction_bpw,calibration_output_nmse,selection_output_nmse,heldout_output_nmse,final_test_evaluated
+weighted_low_rank,4,8,110656,0.135078125,0.005517832722878703,0.005273714994815486,,False
+weighted_low_rank,16,8,442432,0.540078125,0.00442357326711647,0.004335542345325433,,False
+weighted_low_rank,64,8,1769536,2.160078125,0.001777256129168576,0.001725848820984388,,False

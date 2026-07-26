@@ -1,7 +1,7 @@
 # Current Methods and Results
 
 This document is the consolidated status of the checked-in experiments as of
-2026-07-18. It separates functional validation, structural opportunity,
+2026-07-27. It separates functional validation, structural opportunity,
 model-quality evidence, and synthesis evidence so that a PASS in one category
 is not promoted into a broader hardware claim.
 
@@ -12,7 +12,8 @@ hardwiring, pair fusion, Signed CSE, VQ codebooks, and hierarchical VQ all have
 bit-exact or explicitly bounded reference checks, and the selected generated
 RTL passes the available simulation and synthesis health gates.
 
-The present deployment decision remains **NO-GO**:
+The present global deployment decision remains **NO-GO**, with a regional
+adaptive route retained for further study:
 
 - exact COPY/NEG pair reuse is useful for small local tiles but is not broad
   enough to support a whole-layer reuse claim;
@@ -20,7 +21,14 @@ The present deployment decision remains **NO-GO**:
   sampled mapped combinational delay, but increases mapped area and vectorless
   power on average;
 - VQ and hierarchical VQ can reduce description rate, but no evaluated
-  approximate point passes the joint rate and output-quality gate;
+  exact hybrid stream beats the measured direct lossless stream, while sparse
+  sensitive correction is rate-efficient at the tested sequence-disjoint
+  selection quality gate; predeclared bases are reported once on final test,
+  while only the selected K correction candidate receives final-test evaluation;
+- weighted dense low-rank correction is uneconomical on the tested Q/K/V
+  residuals, requiring rank 64-96 and an estimated 2.16-3.24 bit/weight;
+- exact route incidence is common in short Q/K/V windows, but positive source
+  proxies and mapped wins are rare and localized;
 - no post-layout area, timing, or activity-based power result is claimed.
 
 ## Method Map
@@ -33,6 +41,7 @@ The present deployment decision remains **NO-GO**:
 | Signed CSE | Exact shared `x_i + x_j` and `x_i - x_j` arithmetic DAG | Static CSE graph | Yes | Python, Chisel, VCS, Design Compiler | Structural Positive; mapped QoR Mixed |
 | Hardwired ternary VQ | Fixed codebook dot products plus runtime indices | VQ indices | Approximate unless escaped | Python, Chisel, VCS, Yosys, Design Compiler | Hardware amortization Conditional Positive; quality NO-GO |
 | Hierarchical VQ V2 | Global/local codebooks, frequency head, exact fallback | Indices, selector metadata, fallback payload | Hybrid | Held-out quality, Python/Chisel VCS, controlled DC | Task-aware trend Positive; joint result Negative |
+| Strict synthesis-calibrated hybrid V4 | Task-aware VQ, sparse/low-rank correction, exact route, direct fallback | Complete codec stream or fixed RTL topology | Hybrid | Sequence-disjoint calibration/selection/test NMSE, complete byte streams, Chisel/Icarus/Yosys/DC | Functional PASS; source compression Negative; sparse task-quality Positive; exact hardware Local/Mixed |
 | Streaming hybrid state V0 | Predictor plus raw/residual PQ and controller | Bounded causal hidden state | Approximate | Frozen-feature component study | Separate side study; Mixed/Negative |
 
 The streaming state experiment is not evidence for BitNet weight hardwiring and
@@ -47,6 +56,7 @@ is never combined with the weight results to strengthen a claim.
 | Signed CSE | `ed04b64` | `BitNet-b1.58-2B-4T-bf16` | Layers 0/10/20/29, 48 crops and one full-width row | Crop synthesis is not full-layer PPA |
 | Hardwired VQ | `0aa141a` | `bitnet_b1_58-3B` | Layers 0/10/20/25, 600 artifacts and 2,400 rate/error rows | PPL changes one projection at a time; rate is analytical |
 | Hierarchical VQ V2 | `a2c8cf1` | `bitnet_b1_58-3B` | Layer-0 `q_proj`, 256 calibration and 256 held-out samples | Small PPL smoke; 11 DC rows are waiver-qualified |
+| Strict synthesis-calibrated V4 | current branch | `bitnet_b1_58-3B` | Six deterministic 256-row layer-0 crops with 256/128/128 samples from disjoint 4/2/2 C4 sequences; selected 16x128 RTL crops | No full-model quality or layer-wide PPA claim |
 | Streaming state V0 | `13fd9c1` | Frozen CLIP hidden states | 30 clips, layers 15/22 | No Video-LLM task, measured latency, or RTL evidence |
 
 The models, datasets, rate units, and hardware boundaries differ across these
@@ -220,7 +230,60 @@ uses separate calibration and held-out samples.
 V2 therefore establishes a task-aware quality trend, not a joint
 quality/hardware success.
 
-## 6. Streaming Hybrid-State Side Study
+## 6. Strict Synthesis-Calibrated Hybrid V4
+
+V4 tests the decomposition
+
+```text
+W_hat = W_VQ + S_sensitive + UV_optional^T + W_direct_fallback
+```
+
+on deterministic layer-0 Q/K/V/O/Up/Down crops. Four C4 sequences provide 256
+calibration and gradient/Fisher samples, two disjoint sequences provide 128
+selection samples, and two further disjoint sequences provide 128 final-test
+samples. Complete codec rate includes headers, codebooks, assignments, fallback,
+residuals, byte alignment, and checksums.
+
+- Only the exact hybrid K stream is below `1.58 bit/weight`, and zero of six
+  exact streams beats measured direct lossless ternary coding. Exact source
+  compression is therefore Negative in this set.
+- Sparse corrections cross selection output `NMSE < 1e-3` for Q/K/V with
+  `0.060-0.071 bit/weight` of measured stream delta. K alone also passes the
+  `1.58 bpw` rate gate; it is the only correction candidate evaluated on final
+  test and reaches `6.31e-4 NMSE` at `1.5252 bpw`. Each predeclared base also
+  has one final-test report that is never used for candidate selection.
+  O/Up/Down pass the selection gate without correction, although
+  their VQ containers are above the rate anchor.
+- Weighted low-rank correction needs rank 96 for Q/V and rank 64 for K. The
+  factor-only estimate is `3.2401`, `3.2401`, and `2.1601 bit/weight`, so dense
+  global low rank loses decisively to sparse correction here. This does not
+  rule out low rank in a region with fast spectral decay.
+- In non-overlapping `16x128` windows, any exact route appears in 97.0%,
+  90.5%, and 95.25% of Q/K/V windows, while only 0.5%, 3.0%, and 3.5% have
+  a positive exact-term proxy. Candidate incidence is not a hardware result.
+- All 18 Verilator lint runs, six independent three-way Icarus simulations,
+  and 18 Yosys synthesis runs pass for direct, approximate VQ, and
+  exact-residual Chisel RTL across the six projections.
+- V4 DC uses one explicit source file per run and verifies archived
+  `compile_ultra -no_autoungroup`. O's no-route exact design collapses exactly
+  to direct. Up maps to `+0.149%` area and `+1.262%` path despite an identical
+  Yosys generic-cell count. K maps to `+17.941%` area with nearly unchanged path
+  because its exact residual cancellation is not fully folded, while Q is near
+  neutral at `+0.080%`. V is the localized positive case at `-17.298%` area and
+  `-0.050%` path even though the mapped cell count rises by 574; its
+  combinational area falls because DC chooses a different Boolean structure and
+  standard-cell mix. Raw status is seven `PASS_WITH_WAIVER` plus three retained
+  `WARN` rows with explained optimizer warnings; all 10 pass the secondary
+  report-health contract. These are selected `16x128` crop estimates, not
+  layer-wide PPA.
+
+A legacy V3 nonnegative ridge surrogate fitted to seven exact-versus-direct
+comparisons obtains training
+`R^2=0.420`, grouped sign accuracy `0.714`, and area MAE `240.61 um^2`; it is
+explicitly rejected as a transferable acceptance model. The defensible policy
+is synthesis-in-the-loop regional selection with direct RTL fallback.
+
+## 7. Streaming Hybrid-State Side Study
 
 The current history also includes a causal frozen-hidden-state experiment on
 30 clips. Its strongest result is raw PQ4 cosine `0.9835/0.9887`, compared
@@ -265,6 +328,9 @@ measured finite quantities.
 - VQ theory and accounting: [docs/VQ_THEORY.md](docs/VQ_THEORY.md)
 - VQ final analysis: [docs/VQ_FINAL_ANALYSIS.md](docs/VQ_FINAL_ANALYSIS.md)
 - Hierarchical VQ V2: [docs/HIERARCHICAL_VQ_V2_RESULTS.md](docs/HIERARCHICAL_VQ_V2_RESULTS.md)
+- Random-looking ternary PQ/VQ analysis: [RANDOM_TERNARY_PQVQ_ANALYSIS.md](RANDOM_TERNARY_PQVQ_ANALYSIS.md)
+- Synthesis-calibrated paper: [paper/paper/main.pdf](paper/paper/main.pdf)
+- V3 evidence manifest: [paper/paper/results/verified_results_manifest.csv](paper/paper/results/verified_results_manifest.csv)
 - Streaming side study: [docs/STREAMING_HYBRID_STATE_V0_ANALYSIS.md](docs/STREAMING_HYBRID_STATE_V0_ANALYSIS.md)
 - Commands and external dependencies: [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)
 - Mandatory audit rules: [docs/REVIEW_GATES.md](docs/REVIEW_GATES.md)

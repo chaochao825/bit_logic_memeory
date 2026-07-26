@@ -1,0 +1,12 @@
+{
+  "archive_root": "external://eda-archive",
+  "claim_boundary": "DC modes compile,compile_ultra at SCC28 TT 0.8V 25C. Area and delay are synthesis estimates; power is vectorless low-effort and is not activity-based PPA.",
+  "comparison_count": 4,
+  "failed_runs": [
+    "20260726-170611-169-syn-ChiselHvqDirect_l0_q_proj_d16_r16_g8_h25_e0_125_m84cb5367_6d549163-compile_ultra-timing_high-areanone",
+    "20260726-172843-169-syn-ChiselHvqHybrid_l0_q_proj_d16_r16_g8_h25_e0_125_m84cb5367_6d549163-compile_ultra-timing_high-areanone",
+    "20260726-174639-169-syn-ChiselHvqExactResidual_l0_q_proj_d16_r16_g8_h25_e0_125_m84cb5367_6d549163-compile_ultra-timing_high-areanone"
+  ],
+  "manifest": "results/synthesis_calibrated_vq_v3/hardware/dc_manifest.json",
+  "run_count": 6
+}
