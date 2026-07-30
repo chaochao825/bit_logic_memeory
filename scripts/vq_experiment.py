@@ -177,7 +177,7 @@ def save_product_vq_artifact(
         "group_count": int(layout.group_count),
         "requested_k": int(fit.requested_k),
         "active_k": [int(value) for value in fit.active_ks],
-        "vq_type": "product_mse",
+        "vq_type": f"product_{fit.distortion_type}",
         "product_count": int(fit.product_count),
         "product_subvector_dim": int(fit.subvector_dim),
         "seed": int(fit.seed),
@@ -222,7 +222,7 @@ def load_vq_artifact(
 
 
 def load_active_ks(path: Path, metadata: Mapping[str, object]) -> np.ndarray:
-    if metadata["vq_type"] != "product_mse":
+    if "product_count" not in metadata:
         return np.asarray([int(metadata["active_k"])], dtype=np.int32)
     with np.load(path, allow_pickle=False) as data:
         return data["active_ks"].astype(np.int32, copy=False)
@@ -231,7 +231,7 @@ def load_active_ks(path: Path, metadata: Mapping[str, object]) -> np.ndarray:
 def artifact_id(metadata: Mapping[str, object]) -> str:
     product_suffix = (
         f"_p{metadata['product_count']}x{metadata['product_subvector_dim']}"
-        if metadata.get("vq_type") == "product_mse"
+        if "product_count" in metadata
         else ""
     )
     return sanitize_id(

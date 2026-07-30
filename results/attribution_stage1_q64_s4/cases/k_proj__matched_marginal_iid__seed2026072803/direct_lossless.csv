@@ -1,0 +1,2 @@
+projection,source_kind,source_seed,source_sha256_16,method,candidate_id,header_bits,codebook_bits,fixed_index_bits,entropy_index_bits,residual_bits,payload_bits,stream_bits,stream_bpw,zlib_stream_bpw
+k_proj,matched_marginal_iid,2026072803,ef11dee226394b6a,direct_lossless,direct_base3,672.0,0.0,0.0,0.0,0.0,327680.0,328352.0,1.60328125,1.5052734375

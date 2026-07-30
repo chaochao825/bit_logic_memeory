@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "projection": "v_proj",
+  "source_kind": "real",
+  "source_seed": 0,
+  "candidate_count": 35,
+  "matched_rate_count": 40
+}

@@ -4,14 +4,18 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
 
 LOG2_TRIT = math.log2(3.0)
+EXACT_TERNARY_CENTROID_MAX_DIM = 8
+MAX_COORDINATE_CENTROID_PASSES = 1024
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,10 @@ class VQFit:
     converged: bool
     distortion_type: str
     seed: int
+    entropy_lambda: float = 0.0
+    prior_alpha: float = 0.5
+    distortion_history: list[float] = field(default_factory=list)
+    index_rate_history: list[float] = field(default_factory=list)
 
 
 @dataclass
@@ -49,7 +57,10 @@ class ProductVQFit:
     product_count: int
     requested_k: int
     active_ks: np.ndarray
+    distortion_type: str
     seed: int
+    entropy_lambda: float = 0.0
+    prior_alpha: float = 0.5
 
 
 def validate_ternary(values: np.ndarray, name: str = "values") -> np.ndarray:
@@ -193,6 +204,8 @@ def assign_codewords(
     covariance_diag: Optional[np.ndarray] = None,
     covariance: Optional[np.ndarray] = None,
     sample_weights: Optional[np.ndarray] = None,
+    rate_costs: Optional[np.ndarray] = None,
+    entropy_lambda: float = 0.0,
     chunk_size: int = 4096,
 ) -> Tuple[np.ndarray, np.ndarray]:
     x = validate_ternary(blocks, "blocks")
@@ -203,6 +216,20 @@ def assign_codewords(
     if groups.shape != (x.shape[0],):
         raise ValueError("group_ids must have one entry per block")
     weights = _validate_sample_weights(sample_weights, x.shape[0])
+    rate = None
+    if rate_costs is not None:
+        rate = np.asarray(rate_costs, dtype=np.float64)
+        if rate.shape != (c.shape[0],):
+            raise ValueError("rate_costs must have one entry per codeword")
+        if not np.isfinite(rate).all() or np.any(rate < 0.0):
+            raise ValueError("rate_costs must be finite and non-negative")
+    if not math.isfinite(entropy_lambda) or entropy_lambda < 0.0:
+        raise ValueError("entropy_lambda must be finite and non-negative")
+    if entropy_lambda > 0.0 and rate is None:
+        raise ValueError("positive entropy_lambda requires rate_costs")
+    normalized_weights = None
+    if weights is not None and entropy_lambda > 0.0:
+        normalized_weights = weights * (x.shape[0] / float(weights.sum()))
     group_count = int(groups.max()) + 1 if groups.size else 0
     diag, cov = _validate_distortion_inputs(
         distortion_type,
@@ -226,7 +253,12 @@ def assign_codewords(
             diag,
             cov,
         )
-        local = np.argmin(distances, axis=1)
+        selection_cost = distances
+        if normalized_weights is not None:
+            selection_cost = selection_cost * normalized_weights[start:end, None]
+        if rate is not None and entropy_lambda > 0.0:
+            selection_cost = selection_cost + entropy_lambda * rate[None, :]
+        local = np.argmin(selection_cost, axis=1)
         indices[start:end] = local
         selected_error = distances[np.arange(end - start), local]
         if weights is not None:
@@ -402,6 +434,18 @@ def _update_activation_diag(
     return updated.astype(np.int8)
 
 
+@lru_cache(maxsize=None)
+def _ternary_centroid_candidates(vector_dim: int) -> np.ndarray:
+    if vector_dim <= 0 or vector_dim > EXACT_TERNARY_CENTROID_MAX_DIM:
+        raise ValueError("exact ternary centroid dimension is outside the limit")
+    values = np.asarray(
+        list(itertools.product((-1, 0, 1), repeat=vector_dim)),
+        dtype=np.float64,
+    )
+    values.setflags(write=False)
+    return values
+
+
 def _update_activation_full(
     samples: np.ndarray,
     group_ids: np.ndarray,
@@ -409,8 +453,9 @@ def _update_activation_full(
     old_codebook: np.ndarray,
     covariance: np.ndarray,
     sample_weights: Optional[np.ndarray] = None,
-    coordinate_passes: int = 2,
+    max_coordinate_passes: int = MAX_COORDINATE_CENTROID_PASSES,
 ) -> np.ndarray:
+    """Update full-covariance centroids exactly when the subspace is small."""
     updated = old_codebook.copy().astype(np.int8)
     candidates = (-1, 0, 1)
     for code_id in range(old_codebook.shape[0]):
@@ -424,9 +469,25 @@ def _update_activation_full(
             sigmas = sigmas * sample_weights[mask, None, None]
         assigned = samples[mask].astype(np.float64, copy=False)
         a_matrix = sigmas.sum(axis=0)
+        a_matrix = 0.5 * (a_matrix + a_matrix.T)
         b_vector = np.einsum("nij,nj->i", sigmas, assigned, optimize=True)
+        if updated.shape[1] <= EXACT_TERNARY_CENTROID_MAX_DIM:
+            vectors = _ternary_centroid_candidates(updated.shape[1])
+            objectives = (
+                np.einsum(
+                    "ni,ij,nj->n",
+                    vectors,
+                    a_matrix,
+                    vectors,
+                    optimize=True,
+                )
+                - 2.0 * (vectors @ b_vector)
+            )
+            updated[code_id] = vectors[int(np.argmin(objectives))].astype(np.int8)
+            continue
+
         code = updated[code_id].astype(np.float64)
-        for _ in range(max(1, coordinate_passes)):
+        for _ in range(max(1, max_coordinate_passes)):
             changed = False
             for coord in range(code.shape[0]):
                 best_value = int(code[coord])
@@ -445,6 +506,11 @@ def _update_activation_full(
                     changed = True
             if not changed:
                 break
+        else:
+            raise RuntimeError(
+                "full-covariance ternary centroid did not reach a "
+                "coordinatewise stationary point"
+            )
         updated[code_id] = code.astype(np.int8)
     return updated
 
@@ -472,6 +538,23 @@ def _compact_codebook(
     return codebook[active_sorted].copy(), remap[indices]
 
 
+def smoothed_index_probabilities(
+    indices: np.ndarray,
+    codebook_size: int,
+    *,
+    alpha: float = 0.5,
+) -> np.ndarray:
+    if codebook_size <= 0:
+        raise ValueError("codebook_size must be positive")
+    if not math.isfinite(alpha) or alpha <= 0.0:
+        raise ValueError("prior alpha must be finite and positive")
+    idx = np.asarray(indices, dtype=np.int64).reshape(-1)
+    if idx.size and (idx.min() < 0 or idx.max() >= codebook_size):
+        raise ValueError("index is outside the requested codebook")
+    counts = np.bincount(idx, minlength=codebook_size).astype(np.float64)
+    return (counts + alpha) / (idx.size + alpha * codebook_size)
+
+
 def fit_ternary_vq(
     blocks: np.ndarray,
     group_ids: np.ndarray,
@@ -481,6 +564,8 @@ def fit_ternary_vq(
     covariance_diag: Optional[np.ndarray] = None,
     covariance: Optional[np.ndarray] = None,
     sample_weights: Optional[np.ndarray] = None,
+    entropy_lambda: float = 0.0,
+    prior_alpha: float = 0.5,
     seed: int = 20260716,
     max_iterations: int = 30,
     max_train_blocks: int = 200_000,
@@ -492,6 +577,10 @@ def fit_ternary_vq(
         raise ValueError("blocks must be rank-2")
     if k <= 0:
         raise ValueError("k must be positive")
+    if not math.isfinite(entropy_lambda) or entropy_lambda < 0.0:
+        raise ValueError("entropy_lambda must be finite and non-negative")
+    if not math.isfinite(prior_alpha) or prior_alpha <= 0.0:
+        raise ValueError("prior_alpha must be finite and positive")
     groups = np.asarray(group_ids, dtype=np.int32)
     if groups.shape != (x.shape[0],):
         raise ValueError("group_ids must have one entry per block")
@@ -519,11 +608,15 @@ def fit_ternary_vq(
         train_weights,
     )
     history: list[float] = []
+    distortion_history: list[float] = []
+    index_rate_history: list[float] = []
     converged = False
     iterations = 0
     previous_indices: Optional[np.ndarray] = None
+    prior = np.full(codebook.shape[0], 1.0 / codebook.shape[0], dtype=np.float64)
     for iteration in range(max(1, max_iterations)):
         iterations = iteration + 1
+        rate_costs = -np.log2(prior) if entropy_lambda > 0.0 else None
         train_indices, train_error = assign_codewords(
             train_x,
             codebook,
@@ -532,24 +625,43 @@ def fit_ternary_vq(
             covariance_diag=diag,
             covariance=cov,
             sample_weights=train_weights,
+            rate_costs=rate_costs,
+            entropy_lambda=entropy_lambda,
             chunk_size=chunk_size,
         )
         if train_weights is None:
-            history.append(float(train_error.mean()))
+            distortion = float(train_error.mean())
         else:
-            history.append(float(train_error.sum() / train_weights.sum()))
+            distortion = float(train_error.sum() / train_weights.sum())
+        index_rate = (
+            float(np.mean(rate_costs[train_indices]))
+            if rate_costs is not None
+            else entropy_bits(train_indices)
+        )
+        distortion_history.append(distortion)
+        index_rate_history.append(index_rate)
+        history.append(distortion + entropy_lambda * index_rate)
         counts = np.bincount(train_indices, minlength=codebook.shape[0])
         dead = np.flatnonzero(counts == 0)
         if dead.size:
-            hardest = np.argsort(-train_error, kind="stable")
-            used_samples: set[int] = set()
-            for code_id, sample_id in zip(dead.tolist(), hardest.tolist()):
-                if sample_id in used_samples:
-                    continue
-                codebook[code_id] = train_x[sample_id]
-                used_samples.add(sample_id)
-            previous_indices = None
-            continue
+            if entropy_lambda > 0.0:
+                codebook, train_indices = _compact_codebook(
+                    codebook, train_indices
+                )
+                counts = np.bincount(
+                    train_indices, minlength=codebook.shape[0]
+                )
+                previous_indices = None
+            else:
+                hardest = np.argsort(-train_error, kind="stable")
+                used_samples: set[int] = set()
+                for code_id, sample_id in zip(dead.tolist(), hardest.tolist()):
+                    if sample_id in used_samples:
+                        continue
+                    codebook[code_id] = train_x[sample_id]
+                    used_samples.add(sample_id)
+                previous_indices = None
+                continue
 
         if distortion_type == "mse":
             updated = _update_mse(
@@ -585,11 +697,18 @@ def fit_ternary_vq(
         )
         unchanged_codebook = np.array_equal(updated, codebook)
         codebook = updated
+        prior = smoothed_index_probabilities(
+            train_indices,
+            codebook.shape[0],
+            alpha=prior_alpha,
+        )
         previous_indices = train_indices
-        if unchanged_assignment or unchanged_codebook:
+        converged_now = unchanged_assignment and unchanged_codebook
+        if converged_now:
             converged = True
             break
 
+    final_rate_costs = -np.log2(prior) if entropy_lambda > 0.0 else None
     full_indices, full_error = assign_codewords(
         x,
         codebook,
@@ -598,10 +717,12 @@ def fit_ternary_vq(
         covariance_diag=diag,
         covariance=cov,
         sample_weights=weights,
+        rate_costs=final_rate_costs,
+        entropy_lambda=entropy_lambda,
         chunk_size=chunk_size,
     )
     compact_codebook, compact_indices = _compact_codebook(codebook, full_indices)
-    if compact_codebook.shape[0] != codebook.shape[0]:
+    if compact_codebook.shape[0] != codebook.shape[0] and entropy_lambda == 0.0:
         compact_indices, full_error = assign_codewords(
             x,
             compact_codebook,
@@ -623,6 +744,10 @@ def fit_ternary_vq(
         converged=converged,
         distortion_type=distortion_type,
         seed=int(seed),
+        entropy_lambda=float(entropy_lambda),
+        prior_alpha=float(prior_alpha),
+        distortion_history=distortion_history,
+        index_rate_history=index_rate_history,
     )
 
 
@@ -632,6 +757,12 @@ def fit_product_ternary_vq(
     subvector_dim: int,
     k: int,
     *,
+    distortion_type: str = "mse",
+    covariance_diag: Optional[np.ndarray] = None,
+    covariance: Optional[np.ndarray] = None,
+    sample_weights: Optional[np.ndarray] = None,
+    entropy_lambda: float = 0.0,
+    prior_alpha: float = 0.5,
     seed: int = 20260716,
     max_iterations: int = 30,
     max_train_blocks: int = 200_000,
@@ -642,16 +773,36 @@ def fit_product_ternary_vq(
         raise ValueError("blocks must be rank-2")
     if subvector_dim <= 0 or x.shape[1] % subvector_dim != 0:
         raise ValueError("subvector_dim must evenly divide the block width")
+    groups = np.asarray(group_ids, dtype=np.int32)
+    if groups.shape != (x.shape[0],):
+        raise ValueError("group_ids must have one entry per block")
+    group_count = int(groups.max()) + 1 if groups.size else 0
+    diag, cov = _validate_distortion_inputs(
+        distortion_type,
+        group_count,
+        x.shape[1],
+        covariance_diag,
+        covariance,
+    )
+    weights = _validate_sample_weights(sample_weights, x.shape[0])
     product_count = x.shape[1] // subvector_dim
     component_fits = []
     for component in range(product_count):
         start = component * subvector_dim
         end = start + subvector_dim
+        component_diag = None if diag is None else diag[:, start:end]
+        component_cov = None if cov is None else cov[:, start:end, start:end]
         component_fits.append(
             fit_ternary_vq(
                 x[:, start:end],
-                group_ids,
+                groups,
                 k,
+                distortion_type=distortion_type,
+                covariance_diag=component_diag,
+                covariance=component_cov,
+                sample_weights=weights,
+                entropy_lambda=entropy_lambda,
+                prior_alpha=prior_alpha,
                 seed=seed + component * 1_000_003,
                 max_iterations=max_iterations,
                 max_train_blocks=max_train_blocks,
@@ -681,7 +832,10 @@ def fit_product_ternary_vq(
         product_count=int(product_count),
         requested_k=int(k),
         active_ks=active_ks,
+        distortion_type=distortion_type,
         seed=int(seed),
+        entropy_lambda=float(entropy_lambda),
+        prior_alpha=float(prior_alpha),
     )
 
 

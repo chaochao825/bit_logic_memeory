@@ -1,0 +1,9 @@
+projection,point_kind,method,codec_class,candidate_id,exact_reconstruction,complete_stream,total_bpw,weight_hamming_distortion,selection_weighted_output_nmse,stream_path,stream_path_scope
+k_proj,exact_lossless,per_row_enumerative,row_type_class,,True,True,1.24800859375,0.0,0.0,streams/k_proj/real/seed0/per_row_enumerative.blmec,lossless_results_parent
+k_proj,exact_lossless,row_cluster_rans_k16,shared_row_model,,True,True,1.26420234375,0.0,0.0,streams/k_proj/real/seed0/row_cluster_rans_k16.blmec,lossless_results_parent
+k_proj,exact_lossless,per_row_rans,exact_row_model,,True,True,1.26896171875,0.0,0.0,streams/k_proj/real/seed0/per_row_rans.blmec,lossless_results_parent
+k_proj,exact_lossless,base3_zstd,generic_byte_codec,,True,True,1.33407265625,0.0,0.0,streams/k_proj/real/seed0/base3_zstd.blmec,lossless_results_parent
+k_proj,exact_lossless,global_rans,global_order0,,True,True,1.53365625,0.0,0.0,streams/k_proj/real/seed0/global_rans.blmec,lossless_results_parent
+k_proj,exact_lossless,base3_raw,raw_ternary_pack,,True,True,1.600071875,0.0,0.0,streams/k_proj/real/seed0/base3_raw.blmec,lossless_results_parent
+k_proj,lossy_entropy_task_pq,entropy_task_pq_rans_sparse,task_rate_distortion,taskpq_k32_lr0p03_c0,False,True,1.08555546875,0.15300048828125,0.016897652480490504,streams/k_proj/taskpq_k32_lr0p03_c0.etpq,result_dir
+k_proj,lossy_entropy_task_pq,entropy_task_pq_rans_sparse,task_rate_distortion,taskpq_k32_lr0p03_c25600,False,True,1.1166265625,0.15050048828125,0.028091096174555436,streams/k_proj/taskpq_k32_lr0p03_c25600.etpq,result_dir

@@ -11,6 +11,8 @@ venv/
 *.pt
 *.pth
 *.ckpt
+*.etpq
+*.blmec
 
 # Generated hardware and EDA outputs.
 chisel_hardwire/target/

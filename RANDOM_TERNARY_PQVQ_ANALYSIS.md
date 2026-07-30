@@ -103,8 +103,9 @@ included before adopting it.
 
 ## 3. Why Exact Differential Reuse Decays Quickly
 
-Consider two independent length-`d` ternary column segments. Their exact COPY
-and exact NEG probabilities are
+Consider two independent length-`d` ternary column segments whose coordinates
+are iid draws from the same ternary marginal. Their exact COPY and exact NEG
+probabilities are
 
 ```text
 P_copy(d) = (p_-^2 + p_0^2 + p_+^2)^d
@@ -128,6 +129,11 @@ The probability therefore decays exponentially with tile height. The expected
 number of candidate relations is this probability multiplied by the number of
 column pairs, but a legal disjoint pair matching, routing locality, fanout, and
 adder cost reduce the realizable benefit further.
+
+For row- or position-dependent marginals, replace each power by a product of
+the corresponding per-coordinate collision terms. Exponential decay still
+holds when those terms remain uniformly below one, but the simple powers above
+must not be applied blindly to heterogeneous coordinates.
 
 This explains why a smaller tile can expose exact relations while 16-row and
 larger segments often look structurally random. A high count of candidate
@@ -209,38 +215,109 @@ These results support a Mixed conclusion: approximate task-aware representation
 has useful functional redundancy, while exact differential reuse has only
 localized mapped-hardware value.
 
-## 6. Recommended Method
+## 6. Lossless Entropy Boundary
 
-The most defensible next architecture is an adaptive hybrid, not a global
-differential decoder:
+The original base3+zlib stream was not the strongest direct lossless baseline.
+A bit-exact comparison of 18 executable codecs on the same layer-0 Q/K/V crops
+finds that per-row enumerative coding reaches `1.258086`, `1.167188`, and
+`1.183008 bpw`. These streams include row-count models, padding, container
+headers, source SHA-256, and encoded-stream SHA-256, and sit only
+`0.0050-0.0054 bpw` above the complete per-row type-class bound.
 
-```text
-W_hat = W_VQ + S_sensitive + U V^T_optional + W_direct_fallback.
-```
+This gain does not contradict the near-random column-order result. Exact
+per-row shuffle leaves enumerative and rANS rates unchanged, while a global
+matched-marginal shuffle removes `0.220-0.331 bpw`. The exploitable lossless
+information is heterogeneous row marginals. Order-1/order-2 KT and executable
+zero/sign context models do not beat order 0 after their model redundancy, so
+there is no measured horizontal grammar for a richer context coder to exploit.
 
-Use the terms as follows:
+Rebaselining all exact VQ/PQ residual streams against the strongest direct
+codec strengthens the Negative result: `0/1365` candidates win. On real Q/K/V,
+the closest exact candidates remain `0.1409`, `0.1639`, and `0.1730 bpw` above
+best direct. This does not change approximate VQ/PQ's rate-distortion value;
+it requires entropy-coded indices and task-quality validation instead.
 
-- `W_VQ`: activation/Hessian-aware short-vector codebooks fitted on calibration
-  sequences, selected on disjoint selection sequences, and evaluated on final
-  test only after selection, with complete-stream accounting.
-- `S_sensitive`: sparse exact correction selected only from calibration task
-  sensitivity. This is the current default correction.
-- `UV^T_optional`: enable only after a regional singular-value and hardware-cost
-  gate; current cross-projection data rejects it as a global default.
-- `W_direct_fallback`: exact direct add/sub/skip logic for every region whose
-  selector, residual, fanout, or predicted mapped cost is uncertain.
+The storage-rate winner and deployment winner differ. Full-row enumerative is
+the rate diagnostic. On the crop-stage controls, a measured 16-table
+row-cluster rANS stream reaches
+`1.275625`, `1.185273`, and `1.201055 bpw` on Q/K/V, only
+`0.0175-0.0181 bpw` above enumerative and slightly below 64-table per-row rANS.
+On full `3200x3200` projections it reaches `1.299523`, `1.264202`, and
+`1.276494 bpw`; the single-threaded Python decoder reaches only about
+`0.00283-0.00286 Gtrit/s`. It is therefore the leading accelerated-deployment
+candidate, but still needs a compiled CPU/GPU or fused-decode benchmark. See
+[the full boundary analysis](docs/LOSSLESS_ENTROPY_CODEC_BOUNDARIES.md).
 
-The route objective should be joint:
+## 7. Entropy-Constrained Task-PQ Result
 
-```text
-min D_task + lambda * R_complete + mu * Area_mapped + nu * Delay_mapped
-```
+The next targeted implementation now closes the ideal-entropy gap. It trains
+task-aware ternary PQ with an ECVQ assignment penalty, stores every component
+index sequence in a self-contained static rANS stream, and adds calibration
+benefit-per-bit sparse corrections. All 405 Q/K/V candidate streams decode and
+pass physical byte accounting. Actual index-model, framing, and rANS overhead
+is only `0.002771-0.007314 bpw` above plug-in index entropy, so measured
+rate changes are not artifacts of free entropy estimates.
+The four-trit centroid update exhaustively evaluates all 81 ternary vectors;
+all 45 K/lambda fits converge in every component, with at most 27 iterations.
 
-subject to bit-exact reconstruction for exact routes and a declared task-quality
-gate for approximate routes. Since the seven-pair exploratory V3 synthesis
-surrogate does not transfer, unsynthesized regions should default to direct RTL
-or enter a synthesis-in-the-loop shortlist rather than being accepted from a
-term-count proxy.
+The result is nevertheless bounded. At about `0.5 bpw`, final-test weighted
+output NMSE is `0.2655`, `0.2240`, and `0.0706` for selected Q/K/V points. Near
+the upper tested lossy range, selected points reach `1.1355/0.0493`,
+`1.1202/0.0145`, and `1.0496/0.0283` in `(bpw, final-test weighted NMSE)`.
+No projection reaches the preregistered `1e-2` selection threshold. Therefore
+entropy-constrained PQ demonstrates a real layer-output rate-distortion curve,
+especially for V at low rate and K near the exact endpoint, but it does not yet
+establish acceptable full-model quality.
+The 405-stream follow-up uses real sources only; it does not rerun matched-iid
+or shuffle controls. Its result is an executable rate-distortion measurement,
+not a new causal attribution of the gain to trained-coordinate structure.
+
+The preregistered full-projection transfer has now completed. Zero-correction
+Q/K/V candidates reach `1.037651`, `1.085555`, and `1.093246 bpw`. V-only
+passes the frozen 1% PPL gate on Wikitext-2 and C4 (`+0.587%/+0.273%`), while
+Q-only, K-only, and joint QKV fail. The result is therefore Mixed and
+projection-specific: it supports V-only multi-layer follow-up on new untouched
+quality data, not a general task-PQ success claim.
+
+Sparse correction is useful when sensitivity is concentrated: selected V
+points add only `0.0021-0.0040 bpw` for 32-64 corrections and reduce their own
+base selection NMSE by `6.4-14.7%`. K obtains up to `17.4%` reduction but can
+spend `0.1025 bpw` and 2048 corrections. This supports a budgeted regional
+correction, not a dense exact residual. See the
+[executable result audit](results/entropy_constrained_task_pq_v2_20260730/ENTROPY_TASK_PQ_RESULT_AUDIT.md).
+
+## 8. Recommended Research Mainline
+
+The evidence supports three orthogonal routes rather than one aggregate hybrid
+score:
+
+1. **Exact storage:** use per-row enumerative as the near-bound rate anchor and
+   row-cluster rANS/tANS as the deployment candidate.
+2. **Task-aware lossy coding:** optimize
+   `D_task + lambda_i R_actual_index + lambda_s R_actual_sparse + lambda_c R_codebook`,
+   then extend the passing V-only operating point across layers using a new
+   untouched quality suite; stop the current Q/K/joint operating points.
+3. **Fixed-model hardwired compute:** study constant propagation, zero-term
+   elimination, add/sub network fusion, and avoided scalar-weight reads under
+   mapped and system-level measurements.
+
+These routes may later coexist in an adaptive deployment, but their accounting
+must remain separate. A runtime-coded region pays its stream and decoder; a
+hardwired region pays its mapped circuit; a direct fallback pays its own
+implementation cost. A weighted sum of storage rate, mapped area, and delay is
+not meaningful until the target system supplies explicit conversion weights
+and a common boundary.
+
+For the current lossy V2, fitting uses the ECVQ occupancy proxy
+`-log2 p(i)`, not the physical rANS byte count. The transmitted histogram,
+framing, rANS state/payload, codebook size, and sparse prefixes are then
+physically charged, swept, and selected on the measured complete-rate
+frontier. Joint optimization of all three physical rate terms remains open.
+For hardwired routing, the seven-pair exploratory synthesis surrogate does not
+transfer, so unsynthesized regions default to direct RTL or enter a
+synthesis-in-the-loop shortlist rather than being accepted from term count.
+
+See [the research mainline](docs/RESEARCH_MAINLINE.md) for the release gates.
 
 ## Conclusion
 
@@ -251,3 +328,9 @@ predictability. They also do not invalidate hardwired ternary compute, which is
 always constructible. What they invalidate is the stronger expectation that a
 single exact differential-logic representation will reliably reduce storage or
 mapped area across a full BitNet layer.
+
+The strongest current positive signals are row-wise statistical heterogeneity
+for exact storage and task-distortion anisotropy for lossy coding. Therefore
+substantial representation-rate reduction should prioritize
+entropy-constrained task-aware VQ/PQ, while exact hardwiring remains a separate
+fixed-model implementation study.

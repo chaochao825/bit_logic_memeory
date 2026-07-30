@@ -1,0 +1,216 @@
+{
+  "experiment": "entropy_constrained_task_pq_v2",
+  "generated_at": "2026-07-30 03:03:48",
+  "python": "3.10.19",
+  "numpy": "1.26.4",
+  "layer_index": 0,
+  "projections": [
+    "q_proj",
+    "k_proj",
+    "v_proj"
+  ],
+  "max_rows": 64,
+  "vector_dim": 16,
+  "subvector_dim": 4,
+  "codebook_sizes": [
+    8,
+    16,
+    32
+  ],
+  "lambda_ratios": [
+    0.0,
+    0.03,
+    0.1,
+    0.3,
+    1.0
+  ],
+  "lambda_definition": "ratio * mean(lambda0 task block distortion) / product_count",
+  "prior_alpha": 0.5,
+  "correction_counts": [
+    0,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024,
+    2048
+  ],
+  "rate_targets": [
+    0.5,
+    0.6,
+    0.75,
+    1.0,
+    1.2,
+    1.4
+  ],
+  "nmse_targets": [
+    0.01,
+    0.001,
+    0.0001
+  ],
+  "calibration_samples": 256,
+  "selection_samples": 128,
+  "final_test_samples": 128,
+  "restarts": 2,
+  "max_iterations": 50,
+  "convergence_policy": "all PQ components must stabilize both assignments and codebooks; nonconverged restarts are rejected",
+  "centroid_solver": "exhaustive ternary argmin",
+  "max_train_blocks": 50000,
+  "chunk_size": 4096,
+  "seed": 2026073001,
+  "stream_format": "ETPQV001",
+  "index_coder": "12-bit normalized static byte-rANS per PQ component",
+  "index_model": "exact component occupancy transmitted by weak-composition rank",
+  "sparse_coder": "global sorted positions with Rice gaps and 2-bit correction values",
+  "lossless_baseline_results": "results/lossless_entropy_boundaries_v3/lossless_codec_results.csv",
+  "lossless_baseline_policy": "all PASS bit-exact real-source codecs; same shape/count/source digest required",
+  "lossless_codec_count_per_projection": {
+    "q_proj": 18,
+    "k_proj": 18,
+    "v_proj": 18
+  },
+  "split_policy": "calibration fits/ranks; selection chooses; final test evaluates selected candidates only",
+  "claim_limit": "layer-crop task-output rate-distortion only; no full-model PPL/downstream/GPU/PPA claim",
+  "provenance": [
+    {
+      "projection": "q_proj",
+      "weight_artifact": "external://layer0_q_proj_rows256_6d549163a7118ac8.npz",
+      "weight_sha256_16": "e1d79ac71282113c",
+      "row_indices_sha256_16": "ae7b53aa95477898",
+      "shape": [
+        64,
+        3200
+      ],
+      "task_signal_artifact": "external://layer0_q_proj_task_signals.npz",
+      "activation_sha256_16": "b19b556f370704c3",
+      "row_importance_sha256_16": "2499d2e9ce233f75",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "best_lossless_codec": "per_row_enumerative",
+      "best_lossless_bpw": 1.2580859375,
+      "lossless_codec_count": 18,
+      "lossless_source_sha256_16": "f11494b4a6795007",
+      "weight_metadata_projection": "q_proj"
+    },
+    {
+      "projection": "k_proj",
+      "weight_artifact": "external://layer0_k_proj_rows256_1ec983439078d05d.npz",
+      "weight_sha256_16": "0329d4c36552d21d",
+      "row_indices_sha256_16": "774b43ef902fb62b",
+      "shape": [
+        64,
+        3200
+      ],
+      "task_signal_artifact": "external://layer0_k_proj_task_signals.npz",
+      "activation_sha256_16": "b19b556f370704c3",
+      "row_importance_sha256_16": "66ff35f9ad330c51",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "best_lossless_codec": "per_row_enumerative",
+      "best_lossless_bpw": 1.1671875,
+      "lossless_codec_count": 18,
+      "lossless_source_sha256_16": "2069eaf930749b3a",
+      "weight_metadata_projection": "k_proj"
+    },
+    {
+      "projection": "v_proj",
+      "weight_artifact": "external://layer0_v_proj_rows256_3955845c0ef46a79.npz",
+      "weight_sha256_16": "f99bf5cfc7234b09",
+      "row_indices_sha256_16": "5e12fe3bec941aba",
+      "shape": [
+        64,
+        3200
+      ],
+      "task_signal_artifact": "external://layer0_v_proj_task_signals.npz",
+      "activation_sha256_16": "b19b556f370704c3",
+      "row_importance_sha256_16": "b94e130c7ce005b2",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "best_lossless_codec": "per_row_enumerative",
+      "best_lossless_bpw": 1.1830078125,
+      "lossless_codec_count": 18,
+      "lossless_source_sha256_16": "526efd65b2acca1e",
+      "weight_metadata_projection": "v_proj"
+    }
+  ]
+}

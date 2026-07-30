@@ -1,20 +1,52 @@
 # Current Methods and Results
 
 This document is the consolidated status of the checked-in experiments as of
-2026-07-27. It separates functional validation, structural opportunity,
+2026-07-31. It separates functional validation, structural opportunity,
 model-quality evidence, and synthesis evidence so that a PASS in one category
 is not promoted into a broader hardware claim.
 
+## Project Mainline
+
+The current project is organized into three orthogonal tracks. The detailed
+decision contract is [docs/RESEARCH_MAINLINE.md](docs/RESEARCH_MAINLINE.md).
+
+| Track | Primary objective | Current anchor | Verdict |
+|---|---|---|---|
+| Exact storage | Bit-exact recovery at minimum complete executable rate | Full `3200x3200` Q/K/V per-row enumerative at `1.283430`, `1.248009`, and `1.260454 bpw` | Positive inside the tested row-exchangeable model class |
+| Task-aware lossy codec | Minimize task distortion plus actual index, sparse, and codebook rate | Full-projection ECVQ/rANS screening: V-only PPL PASS; Q/K/joint FAIL | Mixed / projection-specific |
+| Fixed-model hardwired compute | Replace runtime scalar-weight reads with fixed add/sub/skip topology | Direct RTL with synthesis-gated exact sharing | Functional PASS; mapped/system opportunity Local/Mixed |
+
+For exact storage, per-row enumerative is the rate diagnostic and row-cluster
+rANS/tANS is the deployment candidate. For lossy storage, the target is
+
+```text
+minimize D_task
+       + lambda_i * R_actual_index
+       + lambda_s * R_actual_sparse
+       + lambda_c * R_codebook.
+```
+
+V2 fitting minimizes `D_task + lambda_i[-log2 p(i)]`, where the occupancy term
+is an index code-length proxy rather than the physical rANS byte count. It then
+encodes and charges the transmitted histogram, framing, rANS state/payload,
+codebook, and sparse stream, and selects from that measured complete-rate
+frontier. It does not yet solve all physical rate terms jointly inside one
+optimizer. For hardwired compute, `1.58 bpw` is no longer an acceptance
+criterion; the relevant evidence is bit-exact behavior, mapped logic, and
+eventually avoided memory-system cost.
+
 ## Executive Decision
 
-The fixed-model ternary generation and verification flow is functional. Exact
-hardwiring, pair fusion, Signed CSE, VQ codebooks, and hierarchical VQ all have
-bit-exact or explicitly bounded reference checks, and the selected generated
-RTL passes the available simulation and synthesis health gates.
+There is no single aggregate GO/NO-GO because the three tracks answer different
+questions. The current decisions are:
 
-The present global deployment decision remains **NO-GO**, with a regional
-adaptive route retained for further study:
-
+- direct exact storage is Positive under the measured row-aware model; the
+  Python row-cluster decoder is bit-exact but too slow to establish deployment
+  throughput, so compiled CPU/GPU or hardware decoding remains open;
+- entropy-constrained task-PQ produces useful sub-lossless-rate layer-output
+  trade-offs; full-projection screening passes the frozen PPL gate for V-only
+  and fails it for Q-only, K-only, and joint QKV, so the route is Mixed and
+  projection-specific;
 - exact COPY/NEG pair reuse is useful for small local tiles but is not broad
   enough to support a whole-layer reuse claim;
 - Signed CSE reduces a source-level arithmetic proxy and usually improves the
@@ -42,6 +74,8 @@ adaptive route retained for further study:
 | Hardwired ternary VQ | Fixed codebook dot products plus runtime indices | VQ indices | Approximate unless escaped | Python, Chisel, VCS, Yosys, Design Compiler | Hardware amortization Conditional Positive; quality NO-GO |
 | Hierarchical VQ V2 | Global/local codebooks, frequency head, exact fallback | Indices, selector metadata, fallback payload | Hybrid | Held-out quality, Python/Chisel VCS, controlled DC | Task-aware trend Positive; joint result Negative |
 | Strict synthesis-calibrated hybrid V4 | Task-aware VQ, sparse/low-rank correction, exact route, direct fallback | Complete codec stream or fixed RTL topology | Hybrid | Sequence-disjoint calibration/selection/test NMSE, complete byte streams, Chisel/Icarus/Yosys/DC | Functional PASS; source compression Negative; sparse task-quality Positive; exact hardware Local/Mixed |
+| Direct lossless entropy V3 | Row type class or clustered row probability model | Complete entropy-coded ternary stream | Yes | `702/702` crop round trips plus full `3200x3200` Q/K/V streams and Python decode benchmark | Row-aware exact storage Positive; compiled deployment throughput unresolved |
+| Entropy-constrained task-PQ V2 | Ternary product codebooks, rANS indices, sparse correction | Complete lossy codec stream | No | `405/405` crop replay plus full-projection Q/K/V fits and model PPL screening | Mixed / projection-specific; continue V only |
 | Streaming hybrid state V0 | Predictor plus raw/residual PQ and controller | Bounded causal hidden state | Approximate | Frozen-feature component study | Separate side study; Mixed/Negative |
 
 The streaming state experiment is not evidence for BitNet weight hardwiring and
@@ -57,6 +91,8 @@ is never combined with the weight results to strengthen a claim.
 | Hardwired VQ | `0aa141a` | `bitnet_b1_58-3B` | Layers 0/10/20/25, 600 artifacts and 2,400 rate/error rows | PPL changes one projection at a time; rate is analytical |
 | Hierarchical VQ V2 | `a2c8cf1` | `bitnet_b1_58-3B` | Layer-0 `q_proj`, 256 calibration and 256 held-out samples | Small PPL smoke; 11 DC rows are waiver-qualified |
 | Strict synthesis-calibrated V4 | current branch | `bitnet_b1_58-3B` | Six deterministic 256-row layer-0 crops with 256/128/128 samples from disjoint 4/2/2 C4 sequences; selected 16x128 RTL crops | No full-model quality or layer-wide PPA claim |
+| Direct lossless entropy V3 | current branch | `bitnet_b1_58-3B` | Layer-0 Q/K/V `64x3200` crops plus 36 null controls, then full `3200x3200` real Q/K/V | Full-scale attribution controls remain crop-only; Python decode timing is not optimized deployment throughput |
+| Entropy-task-PQ V2 | current branch | `bitnet_b1_58-3B` | Layer-0 Q/K/V crop frontier, then full `3200x3200` fits and frozen PPL screening | Layer-0 screening on two small fixed corpora is not broad downstream validation |
 | Streaming state V0 | `13fd9c1` | Frozen CLIP hidden states | 30 clips, layers 15/22 | No Video-LLM task, measured latency, or RTL evidence |
 
 The models, datasets, rate units, and hardware boundaries differ across these
@@ -295,6 +331,183 @@ latency remain unvalidated.
 This component study is retained for provenance, but it is outside the fixed
 BitNet weight claim.
 
+## 8. VQ/PQ Information-Source Attribution Screening
+
+A literature-grounded source-control experiment now separates generic lossy
+rate-distortion gain from trained-coordinate structure. It compares real
+ternary Q/K/V weights with matched-global-marginal, per-row-shuffled, and
+zero-mask/sign-shuffled sources under scalar, VQ, PQ, task-aware PQ, and exact
+residual representations. Candidate selection uses calibration/selection data;
+final-test metrics are exposed only after selection.
+
+At the nearly rate-matched high-rate point, scalar and PQ use `1.0035` and
+`1.0059 bit/weight`. PQ lowers weight MSE versus scalar by `27.3%`, `24.9%`,
+and `12.1%` on real Q/K/V, but it also lowers MSE by `12.6%`, `14.1%`, and
+`14.0%` on matched-marginal nulls. Real-over-null PQ gains are therefore
+`+16.9%`, `+12.5%`, and `-2.2%`; after preserving each row histogram they
+shrink to `+2.9%`, `+0.6%`, and `-8.4%`. This establishes generic VQ/PQ
+rate-distortion gain, but not a robust trained-coordinate short-vector grammar.
+
+Task-aware PQ has two distinct selected operating points. At the higher
+`1.0059 bpw` point its difference-in-differences is directionally inconsistent
+and never exceeds `1.54` null standard deviations. At the lower
+`0.5044 bpw` point, K and V are positive against all three null controls, with
+exploratory z-scores up to `16.55`; Q does not reproduce that pattern. With
+only four null seeds the minimum empirical p-value is still `0.2`, so this is a
+targeted replication signal rather than a significance result. Exact VQ/PQ
+residuals are Negative: after the entropy-codec rebaseline, `0/1365` complete
+exact streams beat the best complete direct lossless stream on the same
+source. Per-row shuffle retains nearly all observed direct lossless
+compressibility, indicating that row-level trit-distribution heterogeneity,
+not adjacent-column order, is the dominant measured lossless signal.
+
+This was a resource-bounded screening run using layer-0 Q/K/V deterministic
+64-row crops, four null seeds, one restart, and four fitting iterations. The
+minimum empirical one-sided p-value is `0.2`; z-scores are effect-size
+diagnostics, not significance tests. No full-model perplexity or downstream
+claim follows from this result. At that screening stage, the next candidates
+were entropy-constrained additive or product codebooks, task-aware
+lattice/trellis quantization, and calibrated sparse correction. The subsequent
+V2 stage completed entropy-constrained product PQ plus calibrated sparse
+correction, and the preregistered full-projection screening subsequently
+completed. Additive codebooks and lattice/trellis routes remain prospective;
+the current product-PQ gate is V-only multi-layer validation on an untouched
+quality set, not another blind grid.
+
+## 9. Direct Lossless Entropy Rebaseline
+
+A complete bitstream comparison now covers radix-3 packing, zlib, Zstd, bzip2,
+LZMA, global Huffman/arithmetic/rANS, per-row arithmetic/rANS/enumerative, and
+order-0/1/2 adaptive zero-mask/sign arithmetic. It also sweeps independent-row
+rANS with 2/4/8/16 shared histogram clusters. All `702/702` streams are
+bit-exact and have balanced accounting for probability models, framing,
+payload, padding, headers, and SHA-256 checksums; all `39/39` real/null sources
+pass preservation audits.
+
+Per-row enumerative is the best measured real-weight stream:
+
+| Projection | Complete enumerative | Complete model-class bound | Cluster rANS K=16 | Per-row rANS | base3+zlib |
+|---|---:|---:|---:|---:|---:|
+| Q | `1.258086` | `1.252729` | `1.275625` | `1.278633` | `1.384922` |
+| K | `1.167188` | `1.162075` | `1.185273` | `1.187930` | `1.311641` |
+| V | `1.183008` | `1.178021` | `1.201055` | `1.204141` | `1.332969` |
+
+The `0.0050-0.0054 bpw` gap between the executable enumerative stream and its
+complete per-row type-class bound includes both source and encoded-stream
+SHA-256 digests and leaves little room inside that model class.
+Per-row and zero-mask/sign shuffles leave per-row rates unchanged, while
+matched-global shuffling removes `0.220-0.331 bpw`; the measured lossless source
+is row histogram heterogeneity, not horizontal grammar. KT order-1/order-2
+code lengths are worse than order 0, so CTW/PPM-style sequential modeling is
+deprioritized rather than expanded blindly.
+
+For storage rate, full-row enumerative is the current winner. For deployment,
+the measured 16-table row-cluster rANS stream is the leading candidate: it is
+only `0.0175-0.0181 bpw` above enumerative, is `0.0027-0.0031 bpw` smaller than
+64-table per-row rANS, and exposes independent row streams. The full-projection
+Python reference decoder reaches only about `0.00283-0.00286 Gtrit/s`;
+compiled CPU/GPU throughput and fused decode remain unmeasured. Full-row
+enumerative remains a diagnostic because its big-integer rank/unrank is serial.
+Potential custom hardware includes multi-lane tANS/rANS, short-block
+enumerative lookup, and zero-mask/sign decode; no PPA is claimed.
+
+The sole independent reviewer gives V2 **PASS** after replaying all 546 remote
+streams and rejecting all 32,676 corruption/truncation probes. The original V1
+integrity FAIL is retained as audit history; its blocking issue is resolved by
+the dual-digest V2 container. V3 retains that container and adds the
+row-cluster model-granularity sweep. The same sole reviewer gives V3 **PASS**
+after replaying all 702 rows, all 39 source controls, all 54 saved streams, and
+all 12 deterministic clustered streams. Its one low-severity canonical-padding
+finding was fixed and independently closed with no remaining review item.
+
+## 10. Executable Entropy-Constrained Task-PQ
+
+The follow-up experiment implements the lossy route that the attribution and
+lossless studies motivated. Ternary product codebooks are trained with a
+calibration-only task covariance and Fisher row weights. An ECVQ penalty
+shapes component-index occupancy; each component index sequence is then stored
+in an executable static byte-rANS stream whose exact histogram is transmitted.
+Calibration-sensitive sparse corrections use Rice-coded sorted positions and
+2-bit correction values. Selection and final-test activation sequences remain
+disjoint.
+
+The frozen layer-0 Q/K/V `64x3200` experiment evaluates 405 complete streams.
+All `405/405` replay with matching source, reconstruction, and stream digests;
+physical bytes, codebooks, index models/states, sparse payloads, and padding
+balance exactly. The unified table also carries all 54 same-source lossless
+rows as `D=0` endpoints. Recomputed Pareto, rate-target selection, and
+post-selection final-test gates pass.
+Every four-trit centroid is the exact minimum over all `3^4=81` ternary
+vectors. All 45 K/lambda fits stabilize both assignments and codebooks in all
+four components; the maximum observed component count is 27 iterations.
+The sole independent reviewer reproduced the centroid condition, convergence,
+decoder-derived accounting, full-source SHA joins, and malformed-padding
+rejection, and gives the corrected V2 release **PASS**. The original V1 FAIL
+report is retained as audit history.
+
+At representative complete-rate budgets:
+
+| Projection | Budget | Selected bpw | Selection weighted NMSE | Final-test weighted NMSE |
+|---|---:|---:|---:|---:|
+| Q | `0.5` | `0.465859` | `0.270898` | `0.265538` |
+| K | `0.6` | `0.596797` | `0.146162` | `0.143835` |
+| V | `0.5` | `0.499688` | `0.073738` | `0.070568` |
+| Q | `1.2` | `1.135547` | `0.053580` | `0.049301` |
+| K | `1.2` | `1.120234` | `0.015289` | `0.014538` |
+| V | `1.2` | `1.049570` | `0.035804` | `0.028334` |
+
+No tested lossy point reaches the preregistered `1e-2` weighted-output-NMSE
+target. The exact per-row enumerative endpoints at `1.258086`, `1.167188`, and
+`1.183008 bpw` therefore remain the only validated near-zero-error storage
+points. This crop-stage lossy result is **Weak Positive / Mixed**, not a model-quality
+success claim: V has the strongest low-rate behavior, K approaches the exact
+anchor with the lowest measured error, and Q remains comparatively difficult.
+This targeted stage runs real Q/K/V sources only. It uses the earlier null
+study to motivate the search but does not independently repeat real-versus-null
+information attribution for entropy-constrained assignments.
+
+The physical rANS index rate is only `0.002771-0.007314 bpw` above ideal index
+entropy across uncorrected candidates. This confirms that the main lossy rate
+change comes from index-distribution shaping, not from substituting ideal
+entropy for a real stream. Selected sparse corrections add
+`0.0021-0.1025 bpw` and reduce their own base selection NMSE by `3.62-17.47%`;
+the most economical V points use only 32 or 64 corrections. Dense exact
+residual is still unsupported.
+
+## 11. Full-Projection Transfer and Model Gate
+
+The preregistered transfer uses complete layer-0 Q/K/V tensors of shape
+`3200x3200`. All extracted artifacts and executable streams close against their
+source hashes. The exact-storage rates are:
+
+| Projection | Per-row enumerative | Row-cluster rANS K=16 | Per-row rANS | Base3+Zstd |
+|---|---:|---:|---:|---:|
+| Q | `1.283430` | `1.299523` | `1.304384` | `1.371164` |
+| K | `1.248009` | `1.264202` | `1.268962` | `1.334073` |
+| V | `1.260454` | `1.276494` | `1.281495` | `1.337610` |
+
+The QKV aggregate row-cluster stream is `1.280073 bpw`, or 18.98% smaller
+than nominal `1.58 bpw` storage at the declared stream boundary. This is a
+lossless storage result, not a hardwired-area claim. The full run contains real
+weights only; source attribution still relies on the reviewed 64-row null
+controls.
+
+Full-projection task-PQ fitting rejects every tested sparse-correction prefix
+on its selection split and freezes the zero-correction candidates before model
+evaluation. At `1.037651`, `1.085555`, and `1.093246 bpw`, Q/K/V-only relative
+PPL changes are respectively `+4.479%/+2.929%`, `+2.511%/+1.606%`, and
+`+0.587%/+0.273%` on Wikitext-2/C4. V-only passes the 1% gate; Q-only and
+K-only fail. Joint QKV changes are `+8.561%/+5.311%` and fail the 3% gate.
+These sequences are now evaluation evidence and must not be reused to retune
+the current candidates. The next lossy experiment is V-only across layers on
+a new untouched quality set.
+
+The release rerun is fail-closed to the unique selected rows, physical stream
+and source/reconstruction hashes, exact rates, FP32 checkpoint manifest, and
+dataset/token-sequence identities. It reproduced every PPL and relative-delta
+value from the initial run exactly; this strengthens provenance without
+changing the Mixed quality verdict.
+
 ## Validation and Evidence Boundaries
 
 | Evidence | What it supports | What it does not support |
@@ -321,6 +534,8 @@ measured finite quantities.
 
 ## Reproduction and Evidence Map
 
+- Project research mainline: [docs/RESEARCH_MAINLINE.md](docs/RESEARCH_MAINLINE.md)
+- Research-mainline independent rereview: [reviews/research_mainline_rereview.md](reviews/research_mainline_rereview.md)
 - Exact hardwire and Signed CSE method: [docs/METHOD.md](docs/METHOD.md)
 - Reuse definitions and null models: [docs/THEORY.md](docs/THEORY.md)
 - Exact hardwire results: [docs/RESULTS.md](docs/RESULTS.md)
@@ -329,6 +544,22 @@ measured finite quantities.
 - VQ final analysis: [docs/VQ_FINAL_ANALYSIS.md](docs/VQ_FINAL_ANALYSIS.md)
 - Hierarchical VQ V2: [docs/HIERARCHICAL_VQ_V2_RESULTS.md](docs/HIERARCHICAL_VQ_V2_RESULTS.md)
 - Random-looking ternary PQ/VQ analysis: [RANDOM_TERNARY_PQVQ_ANALYSIS.md](RANDOM_TERNARY_PQVQ_ANALYSIS.md)
+- VQ/PQ attribution protocol: [docs/VQ_INFORMATION_ATTRIBUTION_PROTOCOL.md](docs/VQ_INFORMATION_ATTRIBUTION_PROTOCOL.md)
+- VQ/PQ attribution report: [results/attribution_stage1_q64_s4/INFORMATION_ATTRIBUTION_ANALYSIS.md](results/attribution_stage1_q64_s4/INFORMATION_ATTRIBUTION_ANALYSIS.md)
+- VQ/PQ attribution review: [reviews/vq_information_attribution_review.md](reviews/vq_information_attribution_review.md)
+- Lossless entropy boundaries: [docs/LOSSLESS_ENTROPY_CODEC_BOUNDARIES.md](docs/LOSSLESS_ENTROPY_CODEC_BOUNDARIES.md)
+- Unified entropy/rate-distortion protocol: [docs/UNIFIED_ENTROPY_RATE_DISTORTION_PROTOCOL.md](docs/UNIFIED_ENTROPY_RATE_DISTORTION_PROTOCOL.md)
+- Lossless executable-stream report: [results/lossless_entropy_boundaries_v3/LOSSLESS_ENTROPY_CODEC_REPORT.md](results/lossless_entropy_boundaries_v3/LOSSLESS_ENTROPY_CODEC_REPORT.md)
+- Exact residual entropy rebaseline: [results/lossless_entropy_boundaries_v3/EXACT_RESIDUAL_REBASELINE.md](results/lossless_entropy_boundaries_v3/EXACT_RESIDUAL_REBASELINE.md)
+- Lossless V3 independent review: [reviews/lossless_entropy_codec_v3_review.md](reviews/lossless_entropy_codec_v3_review.md)
+- Lossless V2 independent rereview: [reviews/lossless_entropy_codec_rereview.md](reviews/lossless_entropy_codec_rereview.md)
+- Entropy-constrained task-PQ theory: [docs/ENTROPY_CONSTRAINED_TASK_PQ.md](docs/ENTROPY_CONSTRAINED_TASK_PQ.md)
+- Entropy-task-PQ experiment report: [results/entropy_constrained_task_pq_v2_20260730/ENTROPY_TASK_PQ_REPORT.md](results/entropy_constrained_task_pq_v2_20260730/ENTROPY_TASK_PQ_REPORT.md)
+- Entropy-task-PQ executable audit: [results/entropy_constrained_task_pq_v2_20260730/ENTROPY_TASK_PQ_RESULT_AUDIT.md](results/entropy_constrained_task_pq_v2_20260730/ENTROPY_TASK_PQ_RESULT_AUDIT.md)
+- Entropy-task-PQ independent rereview: [reviews/entropy_task_pq_rereview.md](reviews/entropy_task_pq_rereview.md)
+- Full-projection preregistered protocol: [docs/ENTROPY_TASK_PQ_FULL_MODEL_PROTOCOL.md](docs/ENTROPY_TASK_PQ_FULL_MODEL_PROTOCOL.md)
+- Full-projection mainline report: [results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md](results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md)
+- Full-projection independent rereview: [reviews/mainline_full_projection_rereview.md](reviews/mainline_full_projection_rereview.md)
 - Synthesis-calibrated paper: [paper/paper/main.pdf](paper/paper/main.pdf)
 - V3 evidence manifest: [paper/paper/results/verified_results_manifest.csv](paper/paper/results/verified_results_manifest.csv)
 - Streaming side study: [docs/STREAMING_HYBRID_STATE_V0_ANALYSIS.md](docs/STREAMING_HYBRID_STATE_V0_ANALYSIS.md)

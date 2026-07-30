@@ -1,8 +1,8 @@
 # Review Gates
 
 Every development change involving Python, Chisel, RTL, mappings, testbenches,
-EDA automation, or result-generation code requires one independent read-only
-review before completion.
+EDA automation, result-generation code, or release-level scientific claims
+requires one independent read-only review before completion.
 
 ## Reviewer Scope
 
@@ -52,13 +52,32 @@ The reviewer checks:
     primitive or logic expression.
 20. The conclusion keeps software quality gates, codebook-engine synthesis,
     integrated selector amortization, and overall go/no-go separate.
+21. Exact storage, task-aware lossy coding, and fixed-model hardwired compute
+    retain separate objectives, baselines, artifacts, and verdicts. Evidence is
+    never promoted across tracks.
+22. The exact-storage winner is selected from complete same-source executable
+    streams joined by full source digest. The nominal `log2(3)` rate is only a
+    raw reference.
+23. A lossy objective uses positive rate penalties in minimization form and
+    distinguishes terms optimized during fitting from discrete choices swept
+    and selected afterward.
+24. Hardwired compute does not claim sub-`1.58 bpw` storage. Structural counts,
+    generic synthesis, mapped standard-cell evidence, and system memory-traffic
+    evidence remain separately labeled.
+25. A preregistered model-quality run is fail-closed to the unique selected
+    row, selected/candidate table digests, source/reconstruction/stream
+    digests, complete bits/bytes/bpw, checkpoint manifest and dtype, dataset
+    and token-sequence digests, sequence count/length, and scenario list.
+    Differing CLI assertions fail before inference, and every temporary model
+    substitution restores the original parameter on success and exception.
 
 The legacy exact COPY/NEG review additionally checks that reuse is tile-local,
 exact, and independent of activations or outputs.
 
 ## Output
 
-The single reviewer writes:
+The single reviewer writes a stage-specific report under `reviews/` or, for
+legacy flows, the following default path:
 
 ```text
 reports/review_report.md

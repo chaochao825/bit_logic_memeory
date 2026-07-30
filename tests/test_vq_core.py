@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 import math
 import sys
 import unittest
@@ -78,6 +79,74 @@ class VqCoreTest(unittest.TestCase):
         )
         self.assertEqual(int(weighted_idx[0]), 1)
 
+    def test_entropy_rate_cost_can_change_assignment(self) -> None:
+        blocks = np.asarray([[-1]], dtype=np.int8)
+        codebook = np.asarray([[-1], [1]], dtype=np.int8)
+        groups = np.zeros(1, dtype=np.int32)
+        indices, errors = vq.assign_codewords(
+            blocks,
+            codebook,
+            groups,
+            rate_costs=np.asarray([10.0, 0.0]),
+            entropy_lambda=1.0,
+        )
+        self.assertEqual(int(indices[0]), 1)
+        self.assertEqual(float(errors[0]), 4.0)
+        with self.assertRaises(ValueError):
+            vq.assign_codewords(
+                blocks,
+                codebook,
+                groups,
+                entropy_lambda=1.0,
+            )
+
+    def test_entropy_constrained_vq_trades_distortion_for_index_rate(self) -> None:
+        blocks = np.concatenate(
+            [
+                np.zeros((90, 2), dtype=np.int8),
+                -np.ones((5, 2), dtype=np.int8),
+                np.ones((5, 2), dtype=np.int8),
+            ],
+            axis=0,
+        )
+        groups = np.zeros(blocks.shape[0], dtype=np.int32)
+        unconstrained = vq.fit_ternary_vq(
+            blocks,
+            groups,
+            3,
+            seed=7,
+            max_iterations=20,
+            max_train_blocks=0,
+        )
+        constrained = vq.fit_ternary_vq(
+            blocks,
+            groups,
+            3,
+            entropy_lambda=0.5,
+            seed=7,
+            max_iterations=20,
+            max_train_blocks=0,
+        )
+        self.assertEqual(unconstrained.active_k, 3)
+        self.assertEqual(constrained.active_k, 1)
+        self.assertLess(
+            vq.entropy_bits(constrained.indices),
+            vq.entropy_bits(unconstrained.indices),
+        )
+        self.assertGreater(
+            float(np.mean(constrained.block_error)),
+            float(np.mean(unconstrained.block_error)),
+        )
+        self.assertEqual(len(constrained.objective_history), 3)
+        self.assertEqual(
+            len(constrained.objective_history),
+            len(constrained.distortion_history),
+        )
+        self.assertEqual(
+            len(constrained.objective_history),
+            len(constrained.index_rate_history),
+        )
+
     def test_rate_accounting_local_palette(self) -> None:
         w = np.zeros((4, 8), dtype=np.int8)
         _, layout = vq.blockify_rows(w, 4)
@@ -129,6 +198,60 @@ class VqCoreTest(unittest.TestCase):
         self.assertEqual(diag.shape, (2, 3))
         self.assertTrue(np.all(np.linalg.eigvalsh(full) > 0.0))
 
+    def test_full_covariance_centroid_is_exact_in_small_subspace(self) -> None:
+        samples = np.asarray(
+            [
+                [-1, 0, 1, 1],
+                [0, 1, -1, 0],
+                [1, -1, 0, -1],
+                [1, 1, 1, -1],
+                [-1, -1, 0, 1],
+            ],
+            dtype=np.int8,
+        )
+        groups = np.asarray([0, 1, 0, 1, 0], dtype=np.int32)
+        covariance = np.asarray(
+            [
+                [
+                    [4.0, 0.7, 0.2, -0.1],
+                    [0.7, 3.0, -0.4, 0.3],
+                    [0.2, -0.4, 2.0, 0.5],
+                    [-0.1, 0.3, 0.5, 5.0],
+                ],
+                [
+                    [2.0, -0.2, 0.6, 0.1],
+                    [-0.2, 6.0, 0.2, -0.3],
+                    [0.6, 0.2, 4.0, 0.8],
+                    [0.1, -0.3, 0.8, 3.0],
+                ],
+            ],
+            dtype=np.float64,
+        )
+        sample_weights = np.asarray([1.0, 2.0, 0.5, 3.0, 1.5])
+        indices = np.zeros(samples.shape[0], dtype=np.int32)
+        updated = vq._update_activation_full(
+            samples,
+            groups,
+            indices,
+            np.asarray([[1, 0, 0, 0]], dtype=np.int8),
+            covariance,
+            sample_weights,
+        )
+
+        sigmas = covariance[groups] * sample_weights[:, None, None]
+        a_matrix = sigmas.sum(axis=0)
+        b_vector = np.einsum("nij,nj->i", sigmas, samples.astype(np.float64))
+        vectors = np.asarray(
+            list(itertools.product((-1, 0, 1), repeat=4)),
+            dtype=np.float64,
+        )
+        objectives = (
+            np.einsum("ni,ij,nj->n", vectors, a_matrix, vectors)
+            - 2.0 * (vectors @ b_vector)
+        )
+        expected = vectors[int(np.argmin(objectives))].astype(np.int8)
+        np.testing.assert_array_equal(updated[0], expected)
+
     def test_product_vq_reconstruction_and_rate(self) -> None:
         w = np.array(
             [
@@ -162,6 +285,68 @@ class VqCoreTest(unittest.TestCase):
         )
         self.assertEqual(rates["product_count"], 2.0)
         self.assertGreater(rates["fixed_bpw"], 0.0)
+
+    def test_product_vq_slices_full_covariance_per_subspace(self) -> None:
+        blocks = np.asarray(
+            [
+                [-1, 0, 1, 1],
+                [0, 1, -1, 0],
+                [1, -1, 0, -1],
+                [1, 1, 1, -1],
+                [-1, -1, 0, 1],
+                [0, 0, -1, 1],
+            ],
+            dtype=np.int8,
+        )
+        groups = np.asarray([0, 1, 0, 1, 0, 1], dtype=np.int32)
+        covariance = np.asarray(
+            [
+                [
+                    [9.0, 1.5, 0.7, 0.2],
+                    [1.5, 3.0, 0.1, 0.4],
+                    [0.7, 0.1, 2.0, -0.8],
+                    [0.2, 0.4, -0.8, 7.0],
+                ],
+                [
+                    [4.0, -0.5, 0.3, 0.6],
+                    [-0.5, 8.0, 0.2, 0.1],
+                    [0.3, 0.2, 6.0, 1.2],
+                    [0.6, 0.1, 1.2, 1.5],
+                ],
+            ],
+            dtype=np.float64,
+        )
+        sample_weights = np.asarray([1.0, 2.0, 3.0, 1.5, 0.5, 4.0])
+        seed = 31
+        product = vq.fit_product_ternary_vq(
+            blocks,
+            groups,
+            subvector_dim=2,
+            k=3,
+            distortion_type="activation_full",
+            covariance=covariance,
+            sample_weights=sample_weights,
+            seed=seed,
+            max_iterations=5,
+            max_train_blocks=0,
+        )
+        for component, fit in enumerate(product.component_fits):
+            start = component * 2
+            end = start + 2
+            expected = vq.fit_ternary_vq(
+                blocks[:, start:end],
+                groups,
+                3,
+                distortion_type="activation_full",
+                covariance=covariance[:, start:end, start:end],
+                sample_weights=sample_weights,
+                seed=seed + component * 1_000_003,
+                max_iterations=5,
+                max_train_blocks=0,
+            )
+            np.testing.assert_array_equal(fit.codebook, expected.codebook)
+            np.testing.assert_array_equal(fit.indices, expected.indices)
+            np.testing.assert_allclose(fit.block_error, expected.block_error)
 
 
 if __name__ == "__main__":
