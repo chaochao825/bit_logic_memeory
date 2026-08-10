@@ -1,0 +1,33 @@
+{
+  "attention_physical_gain_bpw": 0.052862548828125,
+  "checks": {
+    "all_complete_streams_roundtrip": true,
+    "familywise_permutation_p": true,
+    "minimum_confirmation_aggregate_physical_gain": true,
+    "minimum_positive_confirmation_endpoint_fraction": false,
+    "positive_attention_aggregate": true,
+    "positive_confirmation_heldout_net_gain": true,
+    "positive_each_confirmation_layer": true,
+    "positive_ffn_aggregate": false
+  },
+  "combined_gate_pass": false,
+  "conditional_ecvq_status": "CLOSED_CROP_GATE_FAILED",
+  "confirmation_heldout_gain_bpw": 0.04457167893727784,
+  "confirmation_physical_gain_bpw": 0.018717025162337662,
+  "confirmation_positive_endpoint_fraction": 0.5,
+  "familywise_permutation_p": 0.001,
+  "ffn_physical_gain_bpw": -0.01819705447635135,
+  "layer_physical_gain_bpw": {
+    "20": 0.00942573051948052,
+    "25": 0.028008319805194803
+  },
+  "null_maxT_mean_bpw": -0.00857813681386223,
+  "null_maxT_q95_bpw": -0.006241228157843537,
+  "permutation_count": 999,
+  "permutation_scheme": "shared row permutation across candidates per endpoint",
+  "real_maxT_heldout_gain_bpw": 0.04457167893727784,
+  "scope": "multi_layer_256_row_crop",
+  "selection_metric": "confirmation aggregate heldout net gain bpw",
+  "verdict": "STOP_BEFORE_FULL_MATRIX_GATE",
+  "winner": "learned_hyperprior"
+}

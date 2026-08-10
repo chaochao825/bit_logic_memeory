@@ -133,6 +133,83 @@ class HierarchicalVqTest(unittest.TestCase):
         self.assertEqual(proxy["is_synthesis_ppa"], 0.0)
         self.assertGreaterEqual(proxy["direct_nonzero_terms"], 1.0)
 
+    def _reused_head_plan(self) -> tuple[np.ndarray, hvq.HardwiredHybridPlan]:
+        blocks = np.array(
+            [
+                [[1, 0, -1, 1]],
+                [[1, 0, -1, 1]],
+                [[1, 0, 0, 1]],
+            ],
+            dtype=np.int8,
+        )
+        plan = hvq.HardwiredHybridPlan(
+            global_head_codebook=np.array([[1, 0, -1, 1]], dtype=np.int8),
+            global_head_source_ids=np.array([7], dtype=np.int32),
+            local_head_codebooks=(),
+            local_head_source_ids=(),
+            group_clusters=np.array([0], dtype=np.int32),
+            route_kind=np.full((3, 1), hvq.ROUTE_GLOBAL, dtype=np.int8),
+            route_index=np.zeros((3, 1), dtype=np.int32),
+            fallback_blocks=np.zeros_like(blocks),
+            block_error=np.array([[0.0], [0.0], [1.0]], dtype=np.float64),
+            hamming_fraction=np.array([[0.0], [0.0], [0.25]]),
+            selected_source_kind=np.array([hvq.ROUTE_GLOBAL], dtype=np.int8),
+            selected_source_cluster=np.array([-1], dtype=np.int32),
+            selected_source_id=np.array([7], dtype=np.int32),
+            selected_frequency=np.array([3], dtype=np.int64),
+            selected_reuse_score=np.array([5.0]),
+            max_hamming_fraction=0.25,
+            distortion_type="mse",
+        )
+        return blocks, plan
+
+    def test_hardware_cost_pruning_keeps_profitable_reused_head(self) -> None:
+        blocks, plan = self._reused_head_plan()
+        pruned, decisions = hvq.prune_plan_by_hardware_cost(
+            blocks,
+            plan,
+            hvq.HardwareCostConfig(),
+            exact_residual=False,
+        )
+        self.assertEqual(decisions[0]["decision"], "KEEP_SHARED")
+        self.assertEqual(int(np.count_nonzero(pruned.route_kind)), 3)
+        self.assertEqual(pruned.global_head_codebook.shape, (1, 4))
+
+    def test_hardware_cost_pruning_rejects_selector_and_fanout_cost(self) -> None:
+        blocks, plan = self._reused_head_plan()
+        pruned, decisions = hvq.prune_plan_by_hardware_cost(
+            blocks,
+            plan,
+            hvq.HardwareCostConfig(
+                selector_cost=3.0,
+                fanout_quadratic_cost=1.0,
+            ),
+            exact_residual=False,
+        )
+        self.assertEqual(decisions[0]["decision"], "FALLBACK_DIRECT")
+        self.assertTrue(np.all(pruned.route_kind == hvq.ROUTE_FALLBACK))
+        np.testing.assert_array_equal(
+            hvq.reconstruct_hybrid_blocks(blocks, pruned), blocks
+        )
+
+    def test_exact_residual_cost_can_force_bit_exact_direct_fallback(self) -> None:
+        blocks, plan = self._reused_head_plan()
+        pruned, decisions = hvq.prune_plan_by_hardware_cost(
+            blocks,
+            plan,
+            hvq.HardwareCostConfig(residual_term_cost=20.0),
+            exact_residual=True,
+        )
+        self.assertEqual(decisions[0]["residual_terms"], 1)
+        self.assertEqual(decisions[0]["decision"], "FALLBACK_DIRECT")
+        np.testing.assert_array_equal(
+            hvq.reconstruct_hybrid_blocks(blocks, pruned), blocks
+        )
+
+    def test_hardware_cost_config_rejects_invalid_coefficients(self) -> None:
+        with self.assertRaises(ValueError):
+            hvq.HardwareCostConfig(selector_cost=-1.0)
+
     def test_invalid_sample_weights_are_rejected(self) -> None:
         blocks = np.array([[1], [-1]], dtype=np.int8)
         groups = np.zeros(2, dtype=np.int32)
@@ -216,6 +293,17 @@ class HierarchicalVqTest(unittest.TestCase):
             metadata = {
                 "signal_type": "lm_loss_gradient_fisher_diag",
                 "dataset": "synthetic",
+                "row_importance_scope": "calibration_only",
+                "importance_activation_samples": 2,
+                "sequence_disjoint_calibration": True,
+                "sequence_disjoint_calibration_selection_heldout": True,
+                "selection_activation_samples": 1,
+                "heldout_activation_samples": 1,
+                "activation_split": {
+                    "calibration": [0, 2],
+                    "selection": [2, 3],
+                    "heldout": [3, 4],
+                },
             }
             np.savez_compressed(
                 signal_dir / "layer0_q_proj_task_signals.npz",
@@ -225,7 +313,8 @@ class HierarchicalVqTest(unittest.TestCase):
                     __import__("json").dumps(metadata)
                 ),
             )
-            _, importance, signal_type, _, _ = train_hvq.load_calibration(
+            _, importance, signal_type, _, _, loaded_metadata = (
+                train_hvq.load_calibration(
                 task_signal_dir=signal_dir,
                 activation_dir=None,
                 layer_index=0,
@@ -233,9 +322,29 @@ class HierarchicalVqTest(unittest.TestCase):
                 expected_rows=3,
                 expected_cols=3,
                 row_indices=np.array([6, 2, 4], dtype=np.int32),
+                )
             )
         np.testing.assert_array_equal(importance, np.array([7.0, 3.0, 5.0]))
         self.assertEqual(signal_type, "lm_loss_gradient_fisher_diag")
+        train_hvq.validate_calibration_only_importance(
+            loaded_metadata,
+            calibration_samples=2,
+            selection_samples=1,
+            heldout_samples=1,
+        )
+
+    def test_three_way_activation_split_is_non_overlapping(self) -> None:
+        values = np.arange(512 * 2).reshape(512, 2)
+        calibration, selection, heldout = train_hvq.split_activation_sets(
+            values,
+            calibration_fraction=0.5,
+            selection_fraction=0.25,
+        )
+        self.assertEqual(calibration.shape[0], 256)
+        self.assertEqual(selection.shape[0], 128)
+        self.assertEqual(heldout.shape[0], 128)
+        self.assertEqual(selection[0, 0], values[256, 0])
+        self.assertEqual(heldout[0, 0], values[384, 0])
 
     def test_uniform_importance_keeps_task_signal_activations_matched(self) -> None:
         importance, signal_type = train_hvq.apply_row_importance_mode(

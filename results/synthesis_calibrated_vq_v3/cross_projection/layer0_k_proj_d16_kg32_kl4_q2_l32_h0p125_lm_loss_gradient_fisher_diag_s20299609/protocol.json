@@ -1,0 +1,38 @@
+{
+  "activation_split": {
+    "calibration": [
+      0,
+      256
+    ],
+    "heldout": [
+      256,
+      512
+    ]
+  },
+  "factor_bits": 8,
+  "hybrid_artifact": "external://remote210/bit_logic_memory/work/synthesis_calibrated_vq_v3/models_crop/layer0_k_proj_d16_kg32_kl4_q2_l32_h0p125_lm_loss_gradient_fisher_diag_s20299609.npz",
+  "hybrid_route_sha256_16": "00f550990188d1b7",
+  "low_ranks": [],
+  "ppa_claimed": false,
+  "protocol_version": 1,
+  "quality_gate_nmse": 0.001,
+  "rate_baselines_bpw": {
+    "log2_trit": 1.584962500721156,
+    "project_raw": 1.58
+  },
+  "residual_fractions": [
+    0.0,
+    0.0025,
+    0.005,
+    0.0075,
+    0.01,
+    0.0125,
+    1.0
+  ],
+  "selection_uses_heldout": false,
+  "task_signal_artifact": "external://remote210/bit_logic_memory/work/hierarchical_vq_v2_stage/task_signals/layer0_k_proj_task_signals.npz",
+  "task_signal_type": "lm_loss_gradient_fisher_diag",
+  "weight_artifact": "external://remote210/bit_logic_memory/work/vq_phase_a_extended/blocks/layer0_k_proj_rows256_1ec983439078d05d.npz",
+  "weight_matrix_sha256": "e7059947c667206e126e3cfe891d8c5b962340f39fd0537bee8c8cbf442f784a",
+  "weight_region_sha256_16": "1ec983439078d05d"
+}

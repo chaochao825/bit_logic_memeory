@@ -1,5 +1,11 @@
 # Reproducibility
 
+The commands below cover several historical stages. Use
+[RESEARCH_MAINLINE.md](RESEARCH_MAINLINE.md) to choose the applicable track and
+acceptance gate: exact storage, task-aware lossy coding, or fixed-model
+hardwired compute. Do not combine successful checks from different tracks into
+one claim.
+
 ## 1. Environment And External Data
 
 Use Python 3.10+:
@@ -297,7 +303,140 @@ archives are intentionally external. Checked-in manifests preserve run IDs,
 design variants, reset contracts, clock constraints, and expected validation
 counts.
 
-## 12. Legacy Exact-Reuse Flow
+## 12. Strict Synthesis-Calibrated Hybrid V4
+
+Collect task signals with three disjoint full-sequence groups. The published run
+uses eight C4 sequences and 64 positions per sequence, yielding 256 calibration,
+128 selection, and 128 final-test activations from 4/2/2 sequences:
+
+```bash
+python scripts/collect_vq_task_signals.py \
+  --model-dir /path/to/bitnet_b1_58-3B \
+  --c4-arrow /path/to/c4-validation.arrow \
+  --layer-indices 0 \
+  --projections q_proj k_proj v_proj o_proj up_proj down_proj \
+  --calibration-sequences 8 --sequence-length 256 \
+  --max-activation-samples 512 \
+  --importance-activation-samples 256 \
+  --selection-activation-samples 128 \
+  --seed 20260717 --device cuda:0 \
+  --output-dir work/synthesis_calibrated_vq_v4_noleak/task_signals
+```
+
+The requested BitNet conda environment is used for NumPy training and codec
+analysis. The checked-in environment record explains that signal collection
+alone used the existing CUDA-capable system environment because the requested
+environment contains CPU-only PyTorch.
+
+```bash
+/path/to/bitnet-env/bin/python scripts/train_hierarchical_vq.py \
+  --repo-root . \
+  --weight-manifest work/synthesis_calibrated_vq_v4_noleak/layer0_six_weight_manifest.csv \
+  --task-signal-dir work/synthesis_calibrated_vq_v4_noleak/task_signals \
+  --vector-dims 16 --global-codebook-sizes 32 \
+  --local-codebook-sizes 4 --cluster-counts 2 --head-limits 32 \
+  --max-hamming-fractions 0.125 --covariance-mode activation_diag \
+  --seed 20280163 --restarts 1 \
+  --calibration-fraction 0.5 --selection-fraction 0.25 \
+  --require-calibration-only-importance \
+  --artifact-dir work/synthesis_calibrated_vq_v4_noleak/models_crop \
+  --training-manifest work/synthesis_calibrated_vq_v4_noleak/training_crop.csv
+```
+
+Run complete sparse streams and the factor-only low-rank comparison. Operating
+points are selected only with the selection split; the suite evaluates final
+test exactly once for the selected K point.
+
+```bash
+python scripts/run_synthesis_calibrated_suite.py \
+  --repo-root . \
+  --training-manifest work/synthesis_calibrated_vq_v4_noleak/training_crop.csv \
+  --output-dir work/synthesis_calibrated_vq_v4_noleak/cross_projection
+
+python scripts/run_low_rank_cross_projection.py \
+  --model-dir /path/to/bitnet_b1_58-3B \
+  --weight-dir work/synthesis_calibrated_vq_v4_noleak/cross_projection_weights \
+  --signal-dir work/synthesis_calibrated_vq_v4_noleak/task_signals \
+  --sparse-root work/synthesis_calibrated_vq_v4_noleak/cross_projection \
+  --output-dir work/synthesis_calibrated_vq_v4_noleak/low_rank_cross_projection
+```
+
+Generate a source-verified Chisel crop. A short `--module-stem` avoids Windows
+path-length truncation while `flow_status.json` retains the descriptive identity:
+
+```bash
+python scripts/run_chisel_hierarchical_vq_flow.py \
+  --repo-root . --artifact /path/to/hierarchical-artifact.npz \
+  --weight-artifact /path/to/local-ternary-weight-mirror.npz \
+  --project-dir chisel_synthesis_calibrated_vq_v4 \
+  --module-stem v4_k_r32_g152_f224a22a \
+  --rows 16 --groups 8 --row-start 32 --group-start 152 \
+  --x-width 8 --acc-width 16 --random-tests 100 --run
+```
+
+Run generic source-closure checks and matched Design Compiler jobs:
+
+```powershell
+$edaRoot = Resolve-Path ..\eda_flow
+
+python scripts\run_chisel_hvq_yosys_sweep.py `
+  --project chisel_synthesis_calibrated_vq_v4 `
+  --project chisel_synthesis_calibrated_vq_v4_sweep\q_proj `
+  --project chisel_synthesis_calibrated_vq_v4_sweep\v_proj `
+  --project chisel_synthesis_calibrated_vq_v4_sweep\o_proj `
+  --project chisel_synthesis_calibrated_vq_v4_sweep\up_proj `
+  --project chisel_synthesis_calibrated_vq_v4_sweep\down_proj `
+  --tool-root D:\Tools\oss-cad-suite `
+  --output results\synthesis_calibrated_vq_v4\hardware\multicase_yosys.csv
+
+python scripts\run_hvq_multicase_dc.py `
+  --case k_proj=chisel_synthesis_calibrated_vq_v4=synthesis_calibrated_vq_v4/k_proj `
+  --case q_proj=chisel_synthesis_calibrated_vq_v4_sweep\q_proj=synthesis_calibrated_vq_v4/q_proj `
+  --case v_proj=chisel_synthesis_calibrated_vq_v4_sweep\v_proj=synthesis_calibrated_vq_v4/v_proj `
+  --case o_proj=chisel_synthesis_calibrated_vq_v4_sweep\o_proj=synthesis_calibrated_vq_v4/o_proj `
+  --case up_proj=chisel_synthesis_calibrated_vq_v4_sweep\up_proj=synthesis_calibrated_vq_v4/up_proj `
+  --role direct --role exact_residual `
+  --eda-root $edaRoot `
+  --result-root (Join-Path $edaRoot results) `
+  --profile 169 --timeout 2400 `
+  --output results\synthesis_calibrated_vq_v4\hardware\dc_all_manifest.json
+
+python scripts\summarize_synthesis_calibrated_v4_dc.py `
+  --manifest results\synthesis_calibrated_vq_v4\hardware\dc_all_manifest.json `
+  --project k_proj=chisel_synthesis_calibrated_vq_v4 `
+  --project q_proj=chisel_synthesis_calibrated_vq_v4_sweep\q_proj `
+  --project v_proj=chisel_synthesis_calibrated_vq_v4_sweep\v_proj `
+  --project o_proj=chisel_synthesis_calibrated_vq_v4_sweep\o_proj `
+  --project up_proj=chisel_synthesis_calibrated_vq_v4_sweep\up_proj `
+  --archive-root (Join-Path $edaRoot results) `
+  --yosys results\synthesis_calibrated_vq_v4\hardware\multicase_yosys.csv `
+  --output results\synthesis_calibrated_vq_v4\hardware
+```
+
+The EDA wrapper initializes the profile-169 flow environment on every
+connection, writes only the explicit design source into `syn/flist/file_list.f`,
+sets the top automatically, and archives the generated Tcl. V4 accepts an
+archive only when it proves exactly one active
+`compile_ultra -no_autoungroup` command. Checked-in values are pre-layout SCC28
+TT, 0.8 V, 25 C estimates at a 6 ns clock constraint.
+
+Freeze portable text evidence, run the scientific audit, regenerate figures,
+and compile the paper:
+
+```powershell
+python scripts\freeze_synthesis_calibrated_v4_results.py `
+  --source work\synthesis_calibrated_vq_v4_noleak `
+  --output results\synthesis_calibrated_vq_v4
+python scripts\audit_synthesis_calibrated_v4.py `
+  --work-root work\synthesis_calibrated_vq_v4_noleak `
+  --publication-root results\synthesis_calibrated_vq_v4 `
+  --expected-dc-runs 10
+python paper\figures\plot_verified_results.py
+cd paper\paper
+tectonic main.tex --outdir build --keep-logs --keep-intermediates
+```
+
+## 13. Legacy Exact-Reuse Flow
 
 The earlier exact COPY/NEG and whole-matrix Signed-CSE flow remains
 reproducible with:
@@ -313,11 +452,155 @@ python scripts/run_eda_sweep.py --repo-root . ...
 See `docs/FINAL_ANALYSIS.md` and `docs/SYNTHESIS_ANALYSIS.md` for that
 experiment's scope and conclusions.
 
-## 13. Local Regression
+## 14. Lossless Entropy Boundary
+
+Use the same extracted layer-0 weight artifacts as the VQ attribution run:
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py"
+python scripts/run_lossless_entropy_comparison.py \
+  --repo-root . \
+  --weight-dir work/vq_phase_a_extended/blocks \
+  --output-dir results/lossless_entropy_boundaries_v3 \
+  --layer-index 0 \
+  --projections q_proj k_proj v_proj \
+  --source-kinds real matched_marginal_iid per_row_shuffle zero_mask_sign_shuffle \
+  --null-seed-base 2026072801 \
+  --null-seed-count 4 \
+  --max-rows 64 \
+  --save-streams real
+
+python scripts/compare_exact_residual_to_lossless.py \
+  --exact-results results/attribution_stage1_q64_s4/exact_residual_results.csv \
+  --codec-results results/lossless_entropy_boundaries_v3/lossless_codec_results.csv
+```
+
+The complete run uses `/home/wangmeiqi/zhuoziying/env/bitnet` on server 210.
+The optional `zstandard` package must be present to execute the Zstd row; an
+unavailable optional codec is recorded without stopping the remaining streams.
+
+## 15. Entropy-Constrained Task-PQ
+
+Run the frozen Q/K/V task-aware rate-distortion grid on server 210 with the
+same 64-row weight crops, task signals, and exact lossless baseline table:
+
+```bash
+/home/wangmeiqi/zhuoziying/env/bitnet/bin/python \
+  scripts/run_entropy_task_pq.py \
+  --repo-root . \
+  --weight-dir /home/wangmeiqi/bit_logic_memory/work/vq_phase_a_extended/blocks \
+  --signal-dir /home/wangmeiqi/bit_logic_memory/work/synthesis_calibrated_vq_v4_noleak/task_signals \
+  --lossless-results results/lossless_entropy_boundaries_v3/lossless_codec_results.csv \
+  --output-dir results/entropy_constrained_task_pq_v2_20260730
+
+/home/wangmeiqi/zhuoziying/env/bitnet/bin/python \
+  scripts/audit_entropy_task_pq_results.py \
+  --result-dir results/entropy_constrained_task_pq_v2_20260730
+```
+
+The driver refuses to overwrite a nonempty result directory. Before accepting
+any exact baseline it checks shape, weight count, and matrix digest against the
+active crop. The audit independently replays every ETPQ stream, recomputes
+physical bpw, Pareto membership, rate/NMSE selection, and final-test isolation.
+
+## 16. Full-Projection Mainline Replay
+
+The reviewed server-210 replay uses separate codec/fitting and GPU PPL
+environments. Choose a new empty `RUN` directory because result drivers refuse
+to overwrite nonempty outputs:
+
+```bash
+REPO=/home/wangmeiqi/bit_logic_memory/work/mainline_full_projection_v1/runtime
+RUN=/home/wangmeiqi/bit_logic_memory/work/mainline_full_projection_replay_v2
+MODEL=/home/wangmeiqi/zhuoziying/BitBitforward/bitnet_b1_58-3B
+SIGNALS=/home/wangmeiqi/bit_logic_memory/work/synthesis_calibrated_vq_v4_noleak/task_signals
+PY_CODEC=/home/wangmeiqi/zhuoziying/env/bitnet/bin/python
+PY_PPL=/home/wangmeiqi/anaconda3/envs/base-2-bitnet/bin/python
+WIKI=/home/wangmeiqi/.cache/huggingface/datasets/wikitext/wikitext-2-raw-v1/0.0.0/b08601e04326c79dfdd32d625aee71d232d685c3/wikitext-test.arrow
+C4=/home/wangmeiqi/.cache/huggingface/datasets/allenai___c4/default-c7bc8b0aefc5e48f/0.0.0/1588ec454efa1a09f29cd18ddd04fe05fc8653a2/c4-validation.arrow
+mkdir -p "$RUN/results"
+cd "$REPO"
+
+$PY_CODEC scripts/extract_ternary_blocks.py \
+  --repo-root . --model-roots "$MODEL" --layer-indices 0 \
+  --projections q_proj k_proj v_proj --row-limit 0 \
+  --output-dir "$RUN/weights" \
+  --manifest "$RUN/results/full_weight_manifest.csv"
+
+$PY_CODEC scripts/run_lossless_entropy_comparison.py \
+  --repo-root . --weight-dir "$RUN/weights" \
+  --output-dir "$RUN/lossless/full_qkv" --layer-index 0 \
+  --projections q_proj k_proj v_proj --source-kinds real --max-rows 0 \
+  --codecs base3_raw base3_zstd global_rans per_row_rans \
+           row_cluster_rans_k16 per_row_enumerative \
+  --save-streams real
+
+$PY_CODEC scripts/run_entropy_task_pq.py \
+  --repo-root . --weight-dir "$RUN/weights" --signal-dir "$SIGNALS" \
+  --lossless-results "$RUN/lossless/full_qkv/lossless_codec_results.csv" \
+  --output-dir "$RUN/etpq/q_proj" --layer-index 0 \
+  --projections q_proj --max-rows 0 --codebook-sizes 32 \
+  --lambda-ratios 0.03 --correction-counts 12800 \
+  --rate-targets 1.2 --nmse-targets 0.01
+
+$PY_CODEC scripts/run_entropy_task_pq.py \
+  --repo-root . --weight-dir "$RUN/weights" --signal-dir "$SIGNALS" \
+  --lossless-results "$RUN/lossless/full_qkv/lossless_codec_results.csv" \
+  --output-dir "$RUN/etpq/k_proj" --layer-index 0 \
+  --projections k_proj --max-rows 0 --codebook-sizes 32 \
+  --lambda-ratios 0.03 --correction-counts 25600 \
+  --rate-targets 1.2 --nmse-targets 0.01
+
+$PY_CODEC scripts/run_entropy_task_pq.py \
+  --repo-root . --weight-dir "$RUN/weights" --signal-dir "$SIGNALS" \
+  --lossless-results "$RUN/lossless/full_qkv/lossless_codec_results.csv" \
+  --output-dir "$RUN/etpq/v_proj" --layer-index 0 \
+  --projections v_proj --max-rows 0 --codebook-sizes 32 \
+  --lambda-ratios 0 --correction-counts 3200 \
+  --rate-targets 1.2 --nmse-targets 0.01
+```
+
+The versioned fail-closed config freezes the canonical selected rows and
+streams. A fresh fit is first compared with those identities; do not edit the
+config to force a mismatch through. Run PPL only after the generated
+`candidate_results.csv`, `selected_results.csv`, and `.etpq` hashes match:
+
+```bash
+CUDA_VISIBLE_DEVICES=3 $PY_PPL scripts/evaluate_entropy_task_pq_ppl.py \
+  --repo-root . --model-dir "$MODEL" --weight-dir "$RUN/weights" \
+  --protocol-config configs/entropy_task_pq_full_projection_preregistered.json \
+  --experiment-dir q_proj "$RUN/etpq/q_proj" \
+  --experiment-dir k_proj "$RUN/etpq/k_proj" \
+  --experiment-dir v_proj "$RUN/etpq/v_proj" \
+  --dataset wikitext2_test "$WIKI" \
+  --dataset c4_validation "$C4" \
+  --device cuda:0 --model-dtype float32 \
+  --output "$RUN/results/etpq_full_projection_ppl.csv"
+
+$PY_CODEC scripts/benchmark_lossless_deployment.py \
+  --repo-root . \
+  --codec-results "$RUN/lossless/full_qkv/lossless_codec_results.csv" \
+  --output-dir "$RUN/results/lossless_deployment" \
+  --codecs row_cluster_rans_k16 per_row_rans --warmups 1 --repeats 3
+
+$PY_CODEC scripts/build_system_boundary_accounting.py \
+  --repo-root . \
+  --lossless-results "$RUN/lossless/full_qkv/lossless_codec_results.csv" \
+  --etpq-dir "$RUN/etpq" \
+  --ppl-results "$RUN/results/etpq_full_projection_ppl.csv" \
+  --output-dir "$RUN/results/system_boundary"
+```
+
+`--eval-sequences`, `--sequence-length`, `--model-dtype`, dataset identities,
+scenario definitions, selected-result hashes, candidate/stream hashes, and the
+checkpoint manifest are frozen. Supplying a different assertion fails before
+inference rather than silently changing the preregistered experiment.
+
+## 17. Local Regression
+
+```bash
+pytest -q
 ```
 
 Randomized operations use recorded deterministic seeds. Published result rows
 record model/tensor identity, hashes, tool settings, and fallback status.
+The release regression baseline is `283 passed, 1 skipped`.

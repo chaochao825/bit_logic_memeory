@@ -1,0 +1,7 @@
+method,residual_fraction_budget,selected_count,source_error_count,selected_fraction_of_weights,selected_fraction_of_errors,calibration_output_nmse,heldout_output_nmse,weight_exact_fraction,measured_total_bpw,exact_source_reconstruction,stream
+sensitive_sparse_residual,0.0,0,111260,0.0,0.0,0.00990669846175215,0.01007878074573795,0.989134765625,1.4659015625,False,results/synthesis_calibrated_vq_v3/full_q_proj/streams/hybrid_residual_0.schvq
+sensitive_sparse_residual,0.005,51200,111260,0.005,0.460183354305231,0.004899676351952614,0.004958228493631717,0.994134765625,1.50869609375,False,results/synthesis_calibrated_vq_v3/full_q_proj/streams/hybrid_residual_0p005.schvq
+sensitive_sparse_residual,0.0075,76800,111260,0.0075,0.6902750314578465,0.002580805521597626,0.0025397478409145157,0.996634765625,1.52499140625,False,results/synthesis_calibrated_vq_v3/full_q_proj/streams/hybrid_residual_0p0075.schvq
+sensitive_sparse_residual,0.01,102400,111260,0.01,0.920366708610462,0.0003100249865808486,0.000279311886208385,0.999134765625,1.54084609375,False,results/synthesis_calibrated_vq_v3/full_q_proj/streams/hybrid_residual_0p01.schvq
+sensitive_sparse_residual,0.011,111260,111260,0.010865234375,1.0,0.0,0.0,1.0,1.54547578125,True,results/synthesis_calibrated_vq_v3/full_q_proj/streams/hybrid_residual_0p011.schvq
+sensitive_sparse_residual,1.0,111260,111260,0.010865234375,1.0,0.0,0.0,1.0,1.54547265625,True,results/synthesis_calibrated_vq_v3/full_q_proj/streams/hybrid_residual_1.schvq

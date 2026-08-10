@@ -1,0 +1,37 @@
+{
+  "activation_split": {
+    "calibration": [
+      0,
+      256
+    ],
+    "heldout": [
+      256,
+      512
+    ]
+  },
+  "factor_bits": 8,
+  "hybrid_artifact": "external://repo-work/synthesis_calibrated_vq_v3/data/v2_full_task.npz",
+  "hybrid_route_sha256_16": "88d38aa5676e449a",
+  "low_ranks": [],
+  "ppa_claimed": false,
+  "protocol_version": 1,
+  "quality_gate_nmse": 0.001,
+  "rate_baselines_bpw": {
+    "log2_trit": 1.584962500721156,
+    "project_raw": 1.58
+  },
+  "residual_fractions": [
+    0.0,
+    0.005,
+    0.0075,
+    0.01,
+    0.011,
+    1.0
+  ],
+  "selection_uses_heldout": false,
+  "task_signal_artifact": "external://repo-work/synthesis_calibrated_vq_v3/data/layer0_q_proj_task_signals.npz",
+  "task_signal_type": "lm_loss_gradient_fisher_diag",
+  "weight_artifact": "external://repo-work/synthesis_calibrated_vq_v3/data/layer0_q_proj_rows3200_5745f93a8aba57c8.npz",
+  "weight_matrix_sha256": "72b8c03ecaa58d5223b98d418f3dc6761d394c07ecf958e8e3314c81881ff602",
+  "weight_region_sha256_16": "5745f93a8aba57c8"
+}

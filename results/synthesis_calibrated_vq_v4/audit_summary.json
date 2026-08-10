@@ -1,0 +1,48 @@
+{
+  "candidate_protocol": {
+    "correction_candidate_final_test_evaluations": 1,
+    "low_rank_candidate_rows": 66,
+    "predeclared_base_final_test_reports": 6,
+    "selected_correction_projection": "k_proj",
+    "sparse_candidate_rows": 42,
+    "total_correction_candidate_rows": 108
+  },
+  "codec_roundtrip": {
+    "files_with_exact_stream": 6,
+    "projection_files": 6
+  },
+  "failures": [],
+  "hardware": {
+    "dc_rows": 10,
+    "generic_validation_rows": 42
+  },
+  "portable_paths": true,
+  "status": "PASS",
+  "strict_replay": {
+    "projection_count": 6,
+    "status": "PASS"
+  },
+  "task_signals": {
+    "artifacts": 6,
+    "calibration_samples": 256,
+    "final_test_samples": 128,
+    "selection_samples": 128,
+    "sequence_groups": [
+      4,
+      2,
+      2
+    ]
+  },
+  "weights": {
+    "artifacts": 6,
+    "hash_resolved_mirrors": 5,
+    "projections": [
+      "down_proj",
+      "k_proj",
+      "o_proj",
+      "q_proj",
+      "up_proj",
+      "v_proj"
+    ]
+  }
+}

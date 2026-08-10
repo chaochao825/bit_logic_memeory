@@ -1,0 +1,29 @@
+[
+  {
+    "candidate_id": "taskpq_k32_lr0p03_c256",
+    "etpq_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\results\\entropy_constrained_task_pq_v2_20260730\\streams\\q_proj\\taskpq_k32_lr0p03_c256.etpq",
+    "etpq_sha256": "802dcfb3da9d93b67eeb3fddddf36233d6da9f758d63ebd315754cc32403fc34",
+    "projection": "q_proj",
+    "source_sha256": "f11494b4a679500714605f915c9d1d8b3dcd8c2454c1a0d520e4008ff51009ee",
+    "weight_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer0_q_proj_rows256_6d549163a7118ac8.npz",
+    "weight_sha256": "011215c04dce336cb7b47b9b39d712855f3f2e56fe90eb947d782a431ec0eecc"
+  },
+  {
+    "candidate_id": "taskpq_k32_lr0p03_c512",
+    "etpq_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\results\\entropy_constrained_task_pq_v2_20260730\\streams\\k_proj\\taskpq_k32_lr0p03_c512.etpq",
+    "etpq_sha256": "aa20748b8c1d3bf30cc264d53b9f352f18949da997ee54bd9c528e3eeefbff65",
+    "projection": "k_proj",
+    "source_sha256": "2069eaf930749b3a3c40a117e90a8ba12f9684325c5b556aea5699f086f8df86",
+    "weight_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer0_k_proj_rows256_1ec983439078d05d.npz",
+    "weight_sha256": "820983e18867d82d160e5091c84e973813c93bd91842d27f7c9dab3d0cc26d83"
+  },
+  {
+    "candidate_id": "taskpq_k32_lr0_c64",
+    "etpq_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\results\\entropy_constrained_task_pq_v2_20260730\\streams\\v_proj\\taskpq_k32_lr0_c64.etpq",
+    "etpq_sha256": "c261d03325b8a5c34de4a48aca04f6a4ea7946c2223cbc71ad2e7cf0d75c6be0",
+    "projection": "v_proj",
+    "source_sha256": "526efd65b2acca1e1eb803ab046cff2b8159ada47f940ca739fbcdfe1545f283",
+    "weight_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer0_v_proj_rows256_3955845c0ef46a79.npz",
+    "weight_sha256": "ba383e30b70f5fe4f3a885593887b0bfc2650ddd7d65f743aaa094bd91517d27"
+  }
+]

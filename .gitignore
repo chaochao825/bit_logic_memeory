@@ -11,6 +11,13 @@ venv/
 *.pt
 *.pth
 *.ckpt
+*.etpq
+*.blmec
+*.ctxpq
+*.rcpidx
+*.rcetpq
+*.npz
+*.tar.gz
 
 # Generated hardware and EDA outputs.
 chisel_hardwire/target/
@@ -29,9 +36,33 @@ chisel_hierarchical_vq/target/
 chisel_hierarchical_vq/project/target/
 chisel_hierarchical_vq/build/
 chisel_hierarchical_vq/generated/rtl/verification/
+chisel_synthesis_calibrated_vq/target/
+chisel_synthesis_calibrated_vq/project/target/
+chisel_synthesis_calibrated_vq/build/
+chisel_synthesis_calibrated_vq/generated/tb/
+chisel_synthesis_calibrated_vq/generated/rtl/verification/
+chisel_synthesis_calibrated_vq/results/yosys_*/
+chisel_synthesis_calibrated_vq/results/*.vvp
+chisel_synthesis_calibrated_vq_sweep/
+chisel_synthesis_calibrated_vq_windows/
+chisel_synthesis_calibrated_vq_v4_sweep/
+chisel_synthesis_calibrated_vq_v4/target/
+chisel_synthesis_calibrated_vq_v4/project/target/
+chisel_synthesis_calibrated_vq_v4/build/
+chisel_synthesis_calibrated_vq_v4/generated/tb/
+chisel_synthesis_calibrated_vq_v4/generated/rtl/verification/
+chisel_synthesis_calibrated_vq_v4/results/yosys_*/
+chisel_synthesis_calibrated_vq_v4/results/*.vvp
+chisel_synthesis_calibrated_vq_v4/results/external_validation/*.vvp
+chisel_synthesis_calibrated_vq_v4/results/external_validation/*/netlist.json
 synth_yosys/
 obj_dir/
 /work/
+paper/paper/build/
+paper/rc_patc/paper/build/
+paper/rc_patc/paper/main.pdf
+*.schvq
+*.sctrn
 *.vcd
 *.fst
 *.fsdb

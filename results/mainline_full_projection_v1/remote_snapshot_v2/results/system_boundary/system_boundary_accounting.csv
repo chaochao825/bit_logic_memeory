@@ -1,0 +1,21 @@
+scope,weight_count,representation,runtime_weight_stream_bytes,complete_bpw,complete_executable_stream,exact_weight_source,runtime_decoder,quality_gate,hardware_cost_status
+q_proj,10240000,nominal_raw_1p58,2022400.0,1.58,False,True,fixed 1.58-bit convention,not_required_exact,memory and decode not measured
+q_proj,10240000,per_row_enumerative,1642790,1.2834296875,True,True,per_row_enumerative,not_required_exact,decoder not synthesized
+q_proj,10240000,row_cluster_rans_k16,1663390,1.2995234375,True,True,row_cluster_rans_k16,not_required_exact,decoder not synthesized
+q_proj,10240000,entropy_task_pq_c0,1328193,1.03765078125,True,False,PQ codebooks + static rANS indices,FAIL,decoder not synthesized
+q_proj,10240000,direct_hardwired_topology,0,not_applicable,False,True,none; add/sub/skip topology,not_required_exact,"full 3200x3200 topology not synthesized or placed; logic, routing, and activation distribution cost unresolved"
+k_proj,10240000,nominal_raw_1p58,2022400.0,1.58,False,True,fixed 1.58-bit convention,not_required_exact,memory and decode not measured
+k_proj,10240000,per_row_enumerative,1597451,1.24800859375,True,True,per_row_enumerative,not_required_exact,decoder not synthesized
+k_proj,10240000,row_cluster_rans_k16,1618179,1.26420234375,True,True,row_cluster_rans_k16,not_required_exact,decoder not synthesized
+k_proj,10240000,entropy_task_pq_c0,1389511,1.08555546875,True,False,PQ codebooks + static rANS indices,FAIL,decoder not synthesized
+k_proj,10240000,direct_hardwired_topology,0,not_applicable,False,True,none; add/sub/skip topology,not_required_exact,"full 3200x3200 topology not synthesized or placed; logic, routing, and activation distribution cost unresolved"
+v_proj,10240000,nominal_raw_1p58,2022400.0,1.58,False,True,fixed 1.58-bit convention,not_required_exact,memory and decode not measured
+v_proj,10240000,per_row_enumerative,1613381,1.26045390625,True,True,per_row_enumerative,not_required_exact,decoder not synthesized
+v_proj,10240000,row_cluster_rans_k16,1633912,1.27649375,True,True,row_cluster_rans_k16,not_required_exact,decoder not synthesized
+v_proj,10240000,entropy_task_pq_c0,1399355,1.09324609375,True,False,PQ codebooks + static rANS indices,PASS,decoder not synthesized
+v_proj,10240000,direct_hardwired_topology,0,not_applicable,False,True,none; add/sub/skip topology,not_required_exact,"full 3200x3200 topology not synthesized or placed; logic, routing, and activation distribution cost unresolved"
+qkv_aggregate,30720000,nominal_raw_1p58,6067200.0,1.58,False,True,fixed 1.58-bit convention,not_required_exact,memory and decode not measured
+qkv_aggregate,30720000,per_row_enumerative,4853622.0,1.2639640625,True,True,per_row_enumerative,not_required_exact,decoder not synthesized
+qkv_aggregate,30720000,row_cluster_rans_k16,4915481.0,1.2800731770833333,True,True,row_cluster_rans_k16,not_required_exact,decoder not synthesized
+qkv_aggregate,30720000,entropy_task_pq_c0,4117059.0,1.07215078125,True,False,PQ codebooks + static rANS indices,FAIL,decoder not synthesized
+qkv_aggregate,30720000,direct_hardwired_topology,0.0,not_applicable,False,True,none; add/sub/skip topology,not_required_exact,"full 3200x3200 topology not synthesized or placed; logic, routing, and activation distribution cost unresolved"

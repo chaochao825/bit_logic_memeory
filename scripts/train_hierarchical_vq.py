@@ -48,7 +48,8 @@ def load_calibration(
     expected_rows: int,
     expected_cols: int,
     row_indices: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, str, str, Path]:
+) -> tuple[np.ndarray, np.ndarray, str, str, Path, dict[str, object]]:
+    metadata: dict[str, object] = {}
     if task_signal_dir is not None:
         path = task_signal_path_for(task_signal_dir, layer_index, projection)
         if path.is_file():
@@ -87,6 +88,11 @@ def load_calibration(
             )
         importance = np.ones(expected_rows, dtype=np.float64)
         signal_type = "activation_only_fallback"
+        metadata = {
+            "signal_type": signal_type,
+            "dataset": dataset,
+            "row_importance_scope": "uniform",
+        }
     if activations.ndim != 2 or activations.shape[1] != expected_cols:
         raise ValueError(
             f"calibration activation shape {activations.shape}, "
@@ -107,7 +113,83 @@ def load_calibration(
                 f"stored rows {selected_rows.shape}"
             )
         importance = importance[selected_rows]
-    return activations, importance, signal_type, dataset, path
+    return activations, importance, signal_type, dataset, path, metadata
+
+
+def validate_calibration_only_importance(
+    metadata: dict[str, object],
+    *,
+    calibration_samples: int,
+    selection_samples: int,
+    heldout_samples: int,
+) -> None:
+    scope = str(metadata.get("row_importance_scope", ""))
+    if scope == "uniform":
+        return
+    if scope != "calibration_only":
+        raise ValueError(
+            "task-signal row importance is not marked calibration_only"
+        )
+    importance_samples = int(metadata.get("importance_activation_samples", -1))
+    if importance_samples != calibration_samples:
+        raise ValueError(
+            "task-signal importance sample count must equal the calibration split"
+        )
+    if not bool(metadata.get("sequence_disjoint_calibration", False)):
+        raise ValueError(
+            "task-signal calibration and evaluation sequences are not disjoint"
+        )
+    if not bool(
+        metadata.get("sequence_disjoint_calibration_selection_heldout", False)
+    ):
+        raise ValueError(
+            "task-signal calibration, selection, and heldout sequences are not disjoint"
+        )
+    if int(metadata.get("selection_activation_samples", -1)) != selection_samples:
+        raise ValueError("task-signal selection sample count does not match the split")
+    if int(metadata.get("heldout_activation_samples", -1)) != heldout_samples:
+        raise ValueError("task-signal heldout sample count does not match the split")
+    expected_split = {
+        "calibration": [0, calibration_samples],
+        "selection": [
+            calibration_samples,
+            calibration_samples + selection_samples,
+        ],
+        "heldout": [
+            calibration_samples + selection_samples,
+            calibration_samples + selection_samples + heldout_samples,
+        ],
+    }
+    if metadata.get("activation_split") != expected_split:
+        raise ValueError("task-signal activation split does not match strict boundaries")
+
+
+def split_activation_sets(
+    activations: np.ndarray,
+    *,
+    calibration_fraction: float,
+    selection_fraction: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    values = np.asarray(activations)
+    if values.ndim != 2 or values.shape[0] < 3:
+        raise ValueError("activations must contain at least three samples")
+    if not 0.0 < calibration_fraction < 1.0:
+        raise ValueError("calibration_fraction must be in (0, 1)")
+    if not 0.0 < selection_fraction < 1.0:
+        raise ValueError("selection_fraction must be in (0, 1)")
+    if calibration_fraction + selection_fraction >= 1.0:
+        raise ValueError("calibration and selection fractions must sum below 1")
+    calibration_end = int(values.shape[0] * calibration_fraction)
+    selection_end = calibration_end + int(values.shape[0] * selection_fraction)
+    if calibration_end <= 0 or selection_end <= calibration_end:
+        raise ValueError("calibration and selection splits must be non-empty")
+    if selection_end >= values.shape[0]:
+        raise ValueError("held-out split must be non-empty")
+    return (
+        values[:calibration_end],
+        values[calibration_end:selection_end],
+        values[selection_end:],
+    )
 
 
 def apply_row_importance_mode(
@@ -156,6 +238,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=20260717)
     parser.add_argument("--restarts", type=int, default=2)
     parser.add_argument("--calibration-fraction", type=float, default=0.5)
+    parser.add_argument("--selection-fraction", type=float, default=0.25)
+    parser.add_argument(
+        "--require-calibration-only-importance",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Reject legacy task signals whose row importance saw evaluation data.",
+    )
     parser.add_argument("--max-iterations", type=int, default=20)
     parser.add_argument("--max-train-blocks", type=int, default=100_000)
     parser.add_argument("--max-tensors", type=int)
@@ -181,6 +270,10 @@ def main() -> int:
         raise SystemExit("--restarts must be positive")
     if not 0.0 < args.calibration_fraction < 1.0:
         raise SystemExit("--calibration-fraction must be in (0, 1)")
+    if not 0.0 < args.selection_fraction < 1.0:
+        raise SystemExit("--selection-fraction must be in (0, 1)")
+    if args.calibration_fraction + args.selection_fraction >= 1.0:
+        raise SystemExit("calibration and selection fractions must sum below 1")
     repo_root = args.repo_root.resolve()
 
     def resolve(path: Path | None) -> Path | None:
@@ -213,8 +306,14 @@ def main() -> int:
         layer_index = int(weight_meta["layer_index"])
         projection = str(weight_meta["projection"])
         try:
-            all_activations, row_importance, signal_type, dataset, signal_path = (
-                load_calibration(
+            (
+                all_activations,
+                row_importance,
+                signal_type,
+                dataset,
+                signal_path,
+                signal_metadata,
+            ) = load_calibration(
                     task_signal_dir=task_signal_dir,
                     activation_dir=activation_dir,
                     layer_index=layer_index,
@@ -223,21 +322,23 @@ def main() -> int:
                     expected_cols=matrix.shape[1],
                     row_indices=row_indices,
                 )
-            )
             row_importance, signal_type = apply_row_importance_mode(
                 row_importance,
                 signal_type,
                 args.row_importance_mode,
             )
-            split = max(
-                1,
-                min(
-                    all_activations.shape[0] - 1,
-                    int(all_activations.shape[0] * args.calibration_fraction),
-                ),
+            calibration, selection, heldout = split_activation_sets(
+                all_activations,
+                calibration_fraction=args.calibration_fraction,
+                selection_fraction=args.selection_fraction,
             )
-            calibration = all_activations[:split]
-            heldout = all_activations[split:]
+            if args.require_calibration_only_importance:
+                validate_calibration_only_importance(
+                    signal_metadata,
+                    calibration_samples=calibration.shape[0],
+                    selection_samples=selection.shape[0],
+                    heldout_samples=heldout.shape[0],
+                )
             calibration_hash = vq_experiment.matrix_sha256_16(calibration)
         except Exception as exc:
             failures.append(
@@ -310,7 +411,12 @@ def main() -> int:
                                     reconstructed = vq_core.unblockify_rows(
                                         reconstructed_blocks, layout
                                     )
-                                    metrics = vq_core.reconstruction_metrics(
+                                    selection_metrics = vq_core.reconstruction_metrics(
+                                        matrix,
+                                        reconstructed,
+                                        activations=selection,
+                                    )
+                                    heldout_metrics = vq_core.reconstruction_metrics(
                                         matrix,
                                         reconstructed,
                                         activations=heldout,
@@ -324,7 +430,7 @@ def main() -> int:
                                         valid_dims=layout.valid_dims,
                                     )
                                     joint_score = (
-                                        metrics["output_nmse"]
+                                        selection_metrics["output_nmse"]
                                         + args.lambda_rate
                                         * rates["description_bpw"]
                                         + args.lambda_head
@@ -368,11 +474,23 @@ def main() -> int:
                                             calibration_hash=calibration_hash,
                                             head_limit=head_limit,
                                             extra_metadata={
+                                                "selection_activation_samples": int(
+                                                    selection.shape[0]
+                                                ),
                                                 "heldout_activation_samples": int(
                                                     heldout.shape[0]
                                                 ),
-                                                "output_nmse": metrics["output_nmse"],
-                                                "weight_exact_fraction": metrics[
+                                                "selection_output_nmse": selection_metrics[
+                                                    "output_nmse"
+                                                ],
+                                                "heldout_output_nmse": heldout_metrics[
+                                                    "output_nmse"
+                                                ],
+                                                "output_nmse": heldout_metrics[
+                                                    "output_nmse"
+                                                ],
+                                                "joint_score_split": "selection",
+                                                "weight_exact_fraction": heldout_metrics[
                                                     "weight_exact_fraction"
                                                 ],
                                                 "description_bpw": rates[
@@ -414,12 +532,18 @@ def main() -> int:
                                             "task_signal_type": signal_type,
                                             "distortion_type": fit.distortion_type,
                                             "fit_objective": fit.objective,
-                                            "weight_exact_fraction": metrics[
+                                            "weight_exact_fraction": heldout_metrics[
                                                 "weight_exact_fraction"
                                             ],
-                                            "weight_mse": metrics["weight_mse"],
-                                            "output_nmse": metrics["output_nmse"],
-                                            "output_cosine": metrics[
+                                            "weight_mse": heldout_metrics["weight_mse"],
+                                            "selection_output_nmse": selection_metrics[
+                                                "output_nmse"
+                                            ],
+                                            "heldout_output_nmse": heldout_metrics[
+                                                "output_nmse"
+                                            ],
+                                            "output_nmse": heldout_metrics["output_nmse"],
+                                            "output_cosine": heldout_metrics[
                                                 "output_cosine"
                                             ],
                                             "hardwired_fraction": rates[
@@ -456,6 +580,7 @@ def main() -> int:
                                             "calibration_samples": calibration.shape[
                                                 0
                                             ],
+                                            "selection_samples": selection.shape[0],
                                             "heldout_samples": heldout.shape[0],
                                             "seed": fit.seed,
                                             "restarts": args.restarts,
@@ -490,6 +615,15 @@ def main() -> int:
                 "lambda_rate": args.lambda_rate,
                 "lambda_head": args.lambda_head,
                 "lambda_fallback": args.lambda_fallback,
+                "selection_split": "selection",
+            },
+            "activation_split": {
+                "calibration_fraction": args.calibration_fraction,
+                "selection_fraction": args.selection_fraction,
+                "heldout_fraction": (
+                    1.0 - args.calibration_fraction - args.selection_fraction
+                ),
+                "selection_uses_heldout": False,
             },
             "claim_boundary": (
                 "task-aware means LM-loss-gradient row weighting; "

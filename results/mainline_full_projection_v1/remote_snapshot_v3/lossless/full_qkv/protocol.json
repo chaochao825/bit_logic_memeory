@@ -1,0 +1,103 @@
+{
+  "experiment": "ternary_lossless_entropy_comparison_v3",
+  "generated_at": "2026-07-31 01:33:49",
+  "python": "3.10.19",
+  "numpy": "1.26.4",
+  "codec_versions": {
+    "container": "BLMEC-v2",
+    "rans": "reference-byte-rans-scale-12",
+    "row_cluster_model": "deterministic-smoothed-cross-entropy-lloyd-v2",
+    "zlib_runtime": "1.3.2",
+    "zlib_build": "1.2.13",
+    "bz2": "python-stdlib",
+    "lzma": "python-stdlib",
+    "zstandard": "0.25.0"
+  },
+  "layer_index": 0,
+  "projections": [
+    "q_proj",
+    "k_proj",
+    "v_proj"
+  ],
+  "source_kinds": [
+    "real"
+  ],
+  "null_seed_base": 2026072801,
+  "null_seed_count": 1,
+  "max_rows": null,
+  "row_scope": "full_projection",
+  "requested_codecs": [
+    "base3_raw",
+    "base3_zstd",
+    "global_rans",
+    "per_row_rans",
+    "row_cluster_rans_k16",
+    "per_row_enumerative"
+  ],
+  "available_codecs": [
+    "base3_raw",
+    "base3_zlib",
+    "base3_bz2",
+    "base3_lzma",
+    "base3_zstd",
+    "global_huffman",
+    "global_arithmetic",
+    "per_row_arithmetic",
+    "per_row_enumerative",
+    "global_rans",
+    "per_row_rans",
+    "row_cluster_rans_k2",
+    "row_cluster_rans_k4",
+    "row_cluster_rans_k8",
+    "row_cluster_rans_k16",
+    "zero_sign_arithmetic_o0",
+    "zero_sign_arithmetic_o1",
+    "zero_sign_arithmetic_o2"
+  ],
+  "save_streams": "real",
+  "published_stream_prefix": "",
+  "artifact_provenance": [
+    {
+      "projection": "q_proj",
+      "layer_index": 0,
+      "weight_artifact": "external://layer0_q_proj_rows3200_5745f93a8aba57c8.npz",
+      "shape": [
+        3200,
+        3200
+      ],
+      "row_scope": "full_projection",
+      "weight_sha256_16": "5745f93a8aba57c8",
+      "weight_sha256": "dba86ec08ceebe595aa8157b0462b7c6734ae4b0a8fbe2a7cf8039a0466d65e3",
+      "row_indices_sha256_16": "cf3b772bbf1164f6"
+    },
+    {
+      "projection": "k_proj",
+      "layer_index": 0,
+      "weight_artifact": "external://layer0_k_proj_rows3200_55d6b9c588a6053e.npz",
+      "shape": [
+        3200,
+        3200
+      ],
+      "row_scope": "full_projection",
+      "weight_sha256_16": "55d6b9c588a6053e",
+      "weight_sha256": "d3a923bc07e43c4022fe74e6c245078b85af512820979268cff6afb83069df27",
+      "row_indices_sha256_16": "cf3b772bbf1164f6"
+    },
+    {
+      "projection": "v_proj",
+      "layer_index": 0,
+      "weight_artifact": "external://layer0_v_proj_rows3200_9e3fe159fb637b66.npz",
+      "shape": [
+        3200,
+        3200
+      ],
+      "row_scope": "full_projection",
+      "weight_sha256_16": "9e3fe159fb637b66",
+      "weight_sha256": "f35e680923bf90702472b0ba08b865745866c414aab8dbad97162d02ed010e65",
+      "row_indices_sha256_16": "cf3b772bbf1164f6"
+    }
+  ],
+  "complete_rate_contract": "payload + probability model + framing/row lengths + padding + container header + source SHA-256 + encoded-stream SHA-256",
+  "source_model_rule": "Models inferred from the target are transmitted in the stream, or an adaptive universal model is reset deterministically.",
+  "claim_limit": "Storage compression only; no hardwired RTL area, power, timing, or PPA conclusion follows from these rates."
+}

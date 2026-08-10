@@ -1,0 +1,72 @@
+{
+  "claim_boundary": "Screening regression over a small crop set; coefficients are not causal cell costs or signoff PPA.",
+  "coefficients": {
+    "hardwired_blocks": 0.0,
+    "negative_zero_route_interaction": 0.9865073338302195,
+    "proxy_term_delta": 0.2900063352491508,
+    "residual_nonzero_coefficients": 2.9759114922197525
+  },
+  "feature_names": [
+    "proxy_term_delta",
+    "hardwired_blocks",
+    "residual_nonzero_coefficients",
+    "negative_zero_route_interaction"
+  ],
+  "leave_one_case_out_mae_um2": 240.6068983533396,
+  "leave_one_case_out_sign_accuracy": 0.7142857142857143,
+  "loo_predictions": [
+    {
+      "absolute_error_um2": 490.54128247706933,
+      "actual_area_delta_um2": -487.6200199999985,
+      "case_id": "k_proj",
+      "predicted_area_delta_um2": 2.921262477070883,
+      "sign_match": false
+    },
+    {
+      "absolute_error_um2": 380.6392304004761,
+      "actual_area_delta_um2": -27.72000300000036,
+      "case_id": "k_rs0_gs24",
+      "predicted_area_delta_um2": -408.35923340047646,
+      "sign_match": true
+    },
+    {
+      "absolute_error_um2": 380.72956110222907,
+      "actual_area_delta_um2": 13.481993999999759,
+      "case_id": "k_rs32_gs144",
+      "predicted_area_delta_um2": 394.21155510222883,
+      "sign_match": true
+    },
+    {
+      "absolute_error_um2": 0.0,
+      "actual_area_delta_um2": 0.0,
+      "case_id": "o_proj",
+      "predicted_area_delta_um2": 0.0,
+      "sign_match": true
+    },
+    {
+      "absolute_error_um2": 395.51400400000057,
+      "actual_area_delta_um2": 395.51400400000057,
+      "case_id": "q_proj",
+      "predicted_area_delta_um2": 0.0,
+      "sign_match": false
+    },
+    {
+      "absolute_error_um2": 21.131710063897593,
+      "actual_area_delta_um2": 0.0,
+      "case_id": "up_proj",
+      "predicted_area_delta_um2": 21.131710063897593,
+      "sign_match": true
+    },
+    {
+      "absolute_error_um2": 15.692500429704534,
+      "actual_area_delta_um2": 0.0,
+      "case_id": "v_proj",
+      "predicted_area_delta_um2": 15.692500429704534,
+      "sign_match": true
+    }
+  ],
+  "ridge_alpha_normalized": 1.0,
+  "training_case_count": 7,
+  "training_r2": 0.4197547902971229,
+  "transferable_for_unsynthesized_tiles": false
+}

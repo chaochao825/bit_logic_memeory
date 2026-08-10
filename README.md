@@ -1,8 +1,43 @@
 # Bit Logic Memory
 
-This repository studies fixed-model ternary BitNet arithmetic. The current
-main line uses ternary vector quantization (VQ) so that repeated weight blocks
-are represented by indices into a small fixed codebook:
+This repository studies ternary BitNet weights along three orthogonal research
+tracks:
+
+1. exact entropy-coded storage;
+2. task-aware lossy VQ/PQ at complete executable rate;
+3. fixed-model hardwired compute with no runtime scalar-weight read.
+
+Start with the
+[complete research history](RESEARCH_HISTORY_LEDGER.md). It includes positive,
+negative, invalid, superseded, parked, and planned work; the project does not
+hide failed reviews or abandoned directions behind the latest result.
+
+The three track-level evidence boundaries are in
+[BitNet Ternary Weight Research Mainline](docs/RESEARCH_MAINLINE.md). A positive
+storage result is not a hardware result, a layer-output distortion result is
+not full-model quality, and a structural RTL reduction is not mapped PPA.
+The accepted system direction is
+[Information-to-Topology](docs/INFORMATION_TO_TOPOLOGY_MAINLINE.md). The latest
+transfer gate and resulting scientific refinement are summarized in
+[Source-Function Mainline Decision](docs/SOURCE_FUNCTION_MAINLINE_DECISION.md):
+the static block-diagonal allocator is Negative under its frozen rule, while
+Conditional Functional Rate-Distortion remains a bounded hypothesis rather
+than another codec proposal.
+The proposed non-incremental refinement is
+[Functional Topology Resynthesis](docs/FUNCTIONAL_TOPOLOGY_RESYNTHESIS_PROPOSAL.md):
+search the task-equivalent ternary class for a cheaper directly mapped
+representative instead of reconstructing the original random-looking
+checkpoint. It remains pending explicit researcher acceptance and a positive
+common-boundary gate.
+The evidence-first reassessment of theory, experimental strength, novelty, and
+the proposed row-conditioned projection-adaptive codec is in the
+[BitNet Ternary Mainline Technical Report](docs/BITNET_TERNARY_MAINLINE_TECHNICAL_REPORT.md).
+The latest whole-projection gate is the
+[BitNet Mainline Full-Projection Validation](results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md).
+The central measured signal is row-wise ternary-distribution heterogeneity and
+task-distortion anisotropy, not long exact logical weight patterns.
+
+The lossy representation uses short ternary vectors and codebook indices:
 
 ```text
 W_hat[r, g] = C[I[r, g]]
@@ -16,15 +51,23 @@ p[g, k] = dot(C[k], x[g])
 y[r] = sum_g p[g, I[r, g]]
 ```
 
-Each codebook dot product is compiled into hardwired add/subtract/skip
-arithmetic. Signed common-subexpression elimination (CSE) shares exact
-`x_i + x_j` and `x_i - x_j` terms across codewords. Runtime data contains VQ
-indices, not scalar ternary weights.
+Codebook arithmetic may be compiled into hardwired add/subtract/skip logic,
+but that is a separate implementation choice. Signed common-subexpression
+elimination (CSE) can share exact `x_i + x_j` and `x_i - x_j` terms across
+fixed expressions. Runtime-coded VQ still stores indices; direct hardwire
+stores no runtime scalar ternary weights.
 
 For a single cross-stage view of the direct hardwired, pair-fusion, Signed
-CSE, VQ, hierarchical VQ, and streaming side experiments, see
+CSE, VQ, hierarchical VQ, synthesis-calibrated hybrid, entropy/context models,
+Source-Function transfer, and streaming side experiments, see
 [Current Methods and Results](CURRENT_METHODS_AND_RESULTS.md). It records the
 metric definitions and claim boundaries used below.
+
+The latest exact-storage and lossy-codec evidence is available in the
+[lossless entropy report](results/lossless_entropy_boundaries_v3/LOSSLESS_ENTROPY_CODEC_REPORT.md),
+[entropy-task-PQ V2 report](results/entropy_constrained_task_pq_v2_20260730/ENTROPY_TASK_PQ_REPORT.md),
+and [full-projection independent rereview](reviews/mainline_full_projection_rereview.md). Earlier
+hardwired and synthesis-calibrated evidence remains linked below.
 
 ## Research Progression
 
@@ -35,11 +78,62 @@ metric definitions and claim boundaries used below.
 | Exact Signed CSE | PASS | Structural Positive; mapped QoR Mixed |
 | Hardwired ternary VQ | PASS | High-reuse amortization Conditional Positive; quality NO-GO |
 | Hierarchical VQ V2 | PASS | Task-aware trend Positive; joint result Negative |
+| Strict synthesis-calibrated hybrid V4 | PASS on tested crops | Sparse correction task-positive; source compression Negative; exact hardware Local/Mixed |
+| Direct lossless entropy full projection | PASS on Q/K/V `3200x3200` | Exact rate Positive; Python deployment throughput insufficient |
+| Entropy-constrained task-PQ full projection | Integrity PASS | V-only PPL PASS; Q/K/joint FAIL |
+| Row-conditioned fixed-index recoding | Full Q/K/V round-trip PASS | `0.121805 bpw` coding gain; novelty/attribution bounded |
+| Multi-layer context-prior crop gate | 144/144 streams PASS | Attention positive, FFN negative; broad gate FAIL |
+| Attention-adaptive full-matrix gate | 28 endpoints and 144 controls PASS | `0.113228 bpw` Q/K/V gain; trained-structure attribution FAIL |
+| Source-Function allocation transfer V1 | Source/stream/split closure PASS | Cross-model signal strong; frozen aggregate transfer Negative |
 | Streaming hybrid state V0 | Component checks PASS | Separate side study; Mixed/Negative |
+
+## Prior Synthesis-Calibrated Hybrid V4
+
+V4 evaluates six deterministic layer-0 projection crops from a cached BitNet
+b1.58 3B checkpoint. Four C4 sequences provide 256 calibration/Fisher samples,
+two disjoint sequences provide 128 selection samples, and two further disjoint
+sequences provide 128 final-test samples. It deliberately keeps source rate,
+task distortion, and hardware cost separate.
+
+- Only the exact hybrid K stream is below `1.58 bit/weight`, and zero of six
+  beats the measured direct lossless ternary stream. The broad exact
+  compression claim remains Negative.
+- At selection output `NMSE < 1e-3`, sparse sensitive corrections add only
+  `0.060-0.071 bit/weight` for Q/K/V. Only K passes both rate and selection
+  gates; among correction candidates, its sole final-test evaluation is
+  `6.31e-4 NMSE` at `1.5252 bpw`. The six predeclared VQ bases are also reported
+  once on final test, but those base metrics are not used to select a correction.
+  Weighted dense low-rank corrections need
+  rank 64-96 and an estimated `2.16-3.24 bit/weight`; sparse is the current
+  default, while low rank remains region-gated.
+- Exact routes occur in `90.5-97.0%` of non-overlapping Q/K/V `16x128`
+  windows, yet only `0.5-3.5%` have a positive source-level exact-term proxy.
+  Relation incidence is therefore not a mapped-cost decision.
+- Chisel emits direct, approximate VQ, and exact-residual RTL. Eighteen
+  Verilator lints, six independent three-way Icarus simulations, and eighteen
+  Yosys runs pass.
+- Every V4 DC run uses one explicit RTL source and verifies the archived Tcl
+  command `compile_ultra -no_autoungroup`. The no-route O exact design collapses
+  exactly to direct. Up has the same Yosys generic-cell count but maps to
+  `+0.149%` area and `+1.262%` path, while K maps to `+17.941%` area with nearly
+  unchanged path because exact cancellation is not fully folded. Q changes by
+  only `+0.080%` area. The selected V crop is the localized positive case:
+  `-17.298%` area and `-0.050%` path despite 574 more mapped cells, showing that
+  Boolean restructuring and cell mix/sizing, rather than cell count alone,
+  determine mapped cost. Raw DC status is `7 PASS_WITH_WAIVER + 3 WARN`; the
+  three retained warnings are explained optimizer `LINT-1`/`LINT-52` cases, and
+  all 10 archives pass the secondary report-health contract.
+
+The resulting implementation policy is adaptive: task-aware VQ plus sparse
+sensitive correction where rate-quality gates pass, optional low rank only
+after a regional spectral/rate gate, exact COPY/NEG/Signed-CSE only after
+mapped validation, and direct add/sub/skip RTL as the exact fallback. No
+post-layout area, power, timing, full-model quality, or global compression
+improvement is claimed.
 
 ## Hierarchical VQ V2
 
-A later mainline stage adds a task-aware hierarchy:
+An earlier task-aware stage adds a hierarchy:
 
 ```text
 global ternary codebook
@@ -60,16 +154,34 @@ Mapped area/latency results are Mixed and remain pre-layout estimates.
 
 ## Current Verdict
 
-The implementation and RTL flow are functionally validated, but the present
-VQ models do not pass the joint model-quality gate.
+The project no longer compresses all evidence into one GO/NO-GO label:
+
+| Track | Current verdict | Decisive missing evidence |
+|---|---|---|
+| Exact storage | Positive in the tested row-exchangeable model class | Compiled row-cluster rANS/tANS or fused deployment throughput |
+| Task-aware lossy codec | Mixed / projection-specific | V-only multi-layer validation on a new untouched quality suite |
+| Fixed-model hardwired compute | Functional PASS; mapped benefit Local/Mixed | Declared system comparison including avoided weight-memory traffic |
+
+Per-row enumerative coding is the exact-rate anchor, while row-cluster
+rANS/tANS is the preferred deployment candidate. The lossy target is
+`D_task + lambda_i R_index + lambda_s R_sparse + lambda_c R_codebook`, with all
+rates measured from complete decodable representations. Hardwired compute no
+longer uses sub-`1.58 bpw` as its success criterion.
+
+The detailed earlier VQ/hardware evidence remains:
 
 | Question | Result |
 |---|---|
 | Ternary extraction and artifact hashing | PASS |
 | Complete rate accounting | PASS |
-| Configurations below `1.2 bit/weight` | 2,218 / 2,400 |
-| Joint `bpw < 1.2` and output `NMSE < 1e-3` | 0 / 2,400 |
-| Selected single-projection model-level perplexity gate | FAIL |
+| V4 sequence-disjoint calibration/selection/final test | PASS, 256 / 128 / 128 from 4 / 2 / 2 sequences |
+| V4 candidate points evaluated on final test | 1 / 108 (selected K sparse point only) |
+| V4 exact hybrid beats direct lossless stream | 0 / 6 |
+| V4 generic RTL validation | PASS, 42 / 42 rows |
+| V4 matched DC status | 7 `PASS_WITH_WAIVER` + 3 explained `WARN`; report health 10 / 10 |
+| Legacy V1 configurations below `1.2 bit/weight` | 2,218 / 2,400 |
+| Legacy V1 joint `bpw < 1.2` and output `NMSE < 1e-3` | 0 / 2,400 |
+| Legacy selected single-projection perplexity gate | FAIL |
 | Python-generated RTL mapping reconstruction | PASS |
 | Python + Chisel VCS validation | PASS, 34,304 comparisons |
 | Yosys generic mapping | PASS, 7 / 7 designs |
@@ -80,7 +192,7 @@ VQ models do not pass the joint model-quality gate.
 | V2 joint `bpw < 1.58`, `NMSE < 1e-3` | 0 / 48 |
 | V2 Python + Chisel VCS | PASS, 3 / 3 runs |
 | V2 controlled Design Compiler runs | `PASS_WITH_WAIVER`, 11 / 11 |
-| Overall VQ + hardwired codebook GO | NO-GO |
+| Overall full-layer VQ + hardwired codebook GO | NO-GO; regional synthesis-gated route retained |
 
 The best evaluated point below `1.2 bpw` is activation-aware `d=8, K=64`
 with 10% exact escape correction:
@@ -158,6 +270,10 @@ does expose runtime 2-bit ternary coefficients by design.
 
 ## Evidence Map
 
+- [Three-track research mainline](docs/RESEARCH_MAINLINE.md)
+- [Research-mainline independent rereview](reviews/research_mainline_rereview.md)
+- [Lossless entropy boundaries](docs/LOSSLESS_ENTROPY_CODEC_BOUNDARIES.md)
+- [Entropy-constrained task-PQ method](docs/ENTROPY_CONSTRAINED_TASK_PQ.md)
 - [VQ theory and rate accounting](docs/VQ_THEORY.md)
 - [Hardwired architecture and synthesis boundary](docs/VQ_HARDWARE_ARCHITECTURE.md)
 - [Final VQ analysis](docs/VQ_FINAL_ANALYSIS.md)
@@ -180,14 +296,11 @@ under [`rtl/`](rtl), and self-checking testbenches under [`sim/`](sim).
 ## Quick Check
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py"
-python -m unittest discover -s streaming_hybrid_state/tests -p "test_*.py"
+pytest -q
 ```
 
-The current regressions discover 123 tests (110 in the hardware/VQ suite and
-13 streaming-state tests). All 123 pass in the release verification
-environment; environments without the optional dependency may report 122
-passes and one environment-dependent skip.
+The release regression baseline is `283 passed, 1 skipped`; the skip is an
+optional-dependency check.
 Original model checkpoints, training `.npz` payloads, activations, private EDA
 libraries, credentials, build caches, simulator logs, and archived netlists
 are not published. Generated Chisel/SystemVerilog intentionally contains the
@@ -203,8 +316,8 @@ Earlier experiments remain in the repository:
 - exact whole-matrix COPY/NEG reuse was weak beyond short row tiles;
 - whole-matrix Signed CSE reduced structural terms but had mixed mapped PPA.
 
-Those results motivated the current codebook-centric direction. They are not
-combined with the VQ results to make a stronger claim.
+Those results motivated the current three-track direction. They are not
+combined with entropy or VQ results to make a stronger cross-track claim.
 
 ## License
 

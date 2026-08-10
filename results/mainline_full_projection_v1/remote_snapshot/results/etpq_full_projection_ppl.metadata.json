@@ -1,0 +1,78 @@
+{
+  "candidates": {
+    "k_proj": {
+      "candidate_id": "taskpq_k32_lr0p03_c0",
+      "correction_count": 0,
+      "reconstruction_sha256": "7d0ef8dae46b4f2880de4b81d7c8b3440e0513d579b8700f43d70a96cfd593a7",
+      "source_sha256": "d3a923bc07e43c4022fe74e6c245078b85af512820979268cff6afb83069df27",
+      "stream_sha256": "92688df44da92c944da28a361da574d450b6c360b4a8eac906278620d13b7b4b",
+      "total_bits": 11116088,
+      "total_bpw": 1.08555546875
+    },
+    "q_proj": {
+      "candidate_id": "taskpq_k32_lr0p03_c0",
+      "correction_count": 0,
+      "reconstruction_sha256": "023ace63b8764f980e15212075222e70cfb08d909cd73cdbdb5f51fe67e96d74",
+      "source_sha256": "dba86ec08ceebe595aa8157b0462b7c6734ae4b0a8fbe2a7cf8039a0466d65e3",
+      "stream_sha256": "14977f4909bf59c264452f0e449ede9dd2045d909b41ac114276a3f92dc42ac6",
+      "total_bits": 10625544,
+      "total_bpw": 1.03765078125
+    },
+    "v_proj": {
+      "candidate_id": "taskpq_k32_lr0_c0",
+      "correction_count": 0,
+      "reconstruction_sha256": "83f11f1c4ea211e2a478b43546dca33896e303730732b096405a1df0cab28330",
+      "source_sha256": "f35e680923bf90702472b0ba08b865745866c414aab8dbad97162d02ed010e65",
+      "stream_sha256": "35d59d976543afc9a484a4586195665660f7b76ff1628a742e4c35a00054990c",
+      "total_bits": 11194840,
+      "total_bpw": 1.09324609375
+    }
+  },
+  "claim_limit": "preregistered layer-0 Q/K/V full-projection substitution PPL only; not a full-model quantization, downstream, throughput, or PPA claim",
+  "cuda_version": "12.8",
+  "datasets": {
+    "c4_validation": {
+      "file_sha256": "10110c6e774efe08badf90b29ad3f1f1ac4218b27555936cb30a68322ba6c3cd",
+      "path": "external://datasets/c4-validation.arrow",
+      "sequence_sha256": "9a26b81da476ff8933c889ad7ab4cd8c590b689f23619b1457961318305334ff"
+    },
+    "wikitext2_test": {
+      "file_sha256": "2b8a3efac7b468cbe6432edba5f55c21e435d93873acc6727431f08d5ed328ea",
+      "path": "external://datasets/wikitext-test.arrow",
+      "sequence_sha256": "3c0cb85b826b99a1a959360dad1c5b48aa15bee83e503d0a1b009ff062d6de11"
+    }
+  },
+  "device": "cuda:0",
+  "eval_sequences": 8,
+  "layer_index": 0,
+  "model_checkpoint": "external://models/bitnet_b1_58-3B",
+  "model_dtype": "float32",
+  "protocol_config": "configs/entropy_task_pq_full_projection_preregistered.json",
+  "protocol_config_sha256": "d37ac38f63c08846615fa7a50ed81343cb75f71178579b082911845f14f58bf1",
+  "python": "/home/wangmeiqi/anaconda3/envs/base-2-bitnet/bin/python",
+  "quality_gate": "FAIL",
+  "selection_policy": "frozen_before_full_model_evaluation",
+  "sequence_length": 2048,
+  "source_verification": {
+    "k_proj": {
+      "artifact_scale": 0.01746574230492115,
+      "observed_scale": 0.01746574230492115,
+      "source_sha256": "d3a923bc07e43c4022fe74e6c245078b85af512820979268cff6afb83069df27",
+      "verified": true
+    },
+    "q_proj": {
+      "artifact_scale": 0.020055679604411125,
+      "observed_scale": 0.020055679604411125,
+      "source_sha256": "dba86ec08ceebe595aa8157b0462b7c6734ae4b0a8fbe2a7cf8039a0466d65e3",
+      "verified": true
+    },
+    "v_proj": {
+      "artifact_scale": 0.018215438351035118,
+      "observed_scale": 0.018215438351035118,
+      "source_sha256": "f35e680923bf90702472b0ba08b865745866c414aab8dbad97162d02ed010e65",
+      "verified": true
+    }
+  },
+  "technical_integrity_gate": "PASS",
+  "torch_version": "2.9.0+cu128"
+}

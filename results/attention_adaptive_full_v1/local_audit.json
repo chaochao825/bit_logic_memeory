@@ -1,0 +1,85 @@
+{
+  "audit_scope": {
+    "not_verified_here": "checkpoint tensors and remote CTXPQ payloads are not present in this compact local bundle, so their serialized round-trip and provenance booleans are trusted by this script",
+    "type": "local metadata and aggregate recomputation",
+    "verified_here": "protocol digest, endpoint/control cardinality, serialized accounting, gate equations, aggregate rates, and benchmark arithmetic"
+  },
+  "audit_verdict": "PASS",
+  "checks": {
+    "all_28_endpoint_details_present": true,
+    "all_control_streams_roundtrip_and_provenance": true,
+    "all_real_streams_roundtrip": true,
+    "benchmark_summary_recomputed": true,
+    "control_aggregates_recomputed": true,
+    "control_count_exact": true,
+    "dispatch_matches_protocol": true,
+    "endpoint_csv_matches_details": true,
+    "gate_failure_and_ecvq_closure_correct": true,
+    "no_conditional_ecvq_artifact": true,
+    "no_fallback": true,
+    "protocol_snapshot_exact": true,
+    "published_gate_checks_recomputed": true,
+    "published_gate_metrics_recomputed": true,
+    "real_rate_accounting_exact": true,
+    "remote_endpoint_bundle_sha256": true,
+    "sequential_decode_benchmark_recomputed": true,
+    "ternary_counts_complete": true
+  },
+  "failed_checks": [],
+  "interpretation": {
+    "attribution": "under the frozen codebooks and current rate metric, row composition is sufficient to retain almost all measured gain; this is not a general distortion or task-quality claim",
+    "coding_effect": "positive for every full q/k/v endpoint",
+    "conditional_ecvq": "not run because the frozen full gate failed",
+    "runtime": "storage is smaller, but the isolated sequential benchmark finds every adaptive endpoint slower and a 0.347 MB/s I/O break-even"
+  },
+  "recomputed": {
+    "adaptive_sum_median_decode_seconds": 110.97025755001232,
+    "adaptive_total_bytes": 70080742,
+    "confirmation_all_projection_gain_bpw": 0.028072959710743802,
+    "confirmation_control_q95_gain_bpw": {
+      "matched_marginal_iid": -0.0037718619791666666,
+      "per_row_shuffle": 0.10897142578125
+    },
+    "confirmation_layer_qkv_gain_bpw": {
+      "20": 0.09145,
+      "25": 0.13500520833333332
+    },
+    "confirmation_positive_qkv_endpoint_fraction": 1.0,
+    "confirmation_projection_median_gain_bpw": {
+      "k_proj": 0.13678164062499998,
+      "q_proj": 0.12659140625,
+      "v_proj": 0.076309765625
+    },
+    "confirmation_qkv_gain_bpw": 0.11322760416666666,
+    "extra_adaptive_decode_seconds": 4.650350360112498,
+    "gate_checks": {
+      "all_frozen_endpoints_complete": true,
+      "all_real_and_control_streams_roundtrip": true,
+      "confirmation_all_projection_gain": true,
+      "confirmation_qkv_gain": true,
+      "no_source_fallback": true,
+      "positive_each_confirmation_layer_qkv_aggregate": true,
+      "positive_each_qkv_projection_median": true,
+      "positive_qkv_endpoint_fraction": true,
+      "real_above_matched_marginal_iid_q95": true,
+      "real_above_per_row_shuffle_q95": false
+    },
+    "gate_pass": false,
+    "global_sum_median_decode_seconds": 106.31990718989982,
+    "global_total_bytes": 71610643,
+    "inference_compute_acceleration_supported": false,
+    "io_break_even_bandwidth_bytes_per_second": 328986.17986344366,
+    "practical_load_acceleration_supported_by_current_python_decoder": false,
+    "real_minus_control_q95_bpw": {
+      "matched_marginal_iid": 0.11699946614583333,
+      "per_row_shuffle": 0.004256178385416656
+    },
+    "saved_bytes": 1529901,
+    "sequential_adaptive_slower_endpoint_count": 12,
+    "sequential_adaptive_sum_median_decode_seconds": 31.19590176298516,
+    "sequential_extra_adaptive_decode_seconds": 4.406608538964065,
+    "sequential_global_sum_median_decode_seconds": 26.789293224021094,
+    "sequential_io_break_even_bandwidth_bytes_per_second": 347183.3239717861,
+    "storage_reduction_fraction": 0.02136415672178785
+  }
+}

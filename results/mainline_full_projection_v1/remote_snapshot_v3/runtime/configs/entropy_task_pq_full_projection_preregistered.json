@@ -1,0 +1,183 @@
+{
+  "protocol_version": 2,
+  "frozen_at": "2026-07-31",
+  "selection_policy": "frozen_before_full_model_evaluation",
+  "selection_source": {
+    "crop_hyperparameters": "results/entropy_constrained_task_pq_v2_20260730/selected_results.csv",
+    "full_projection_operating_point": "external://mainline_full_projection_v1/etpq/{projection}/selected_results.csv"
+  },
+  "selection_rule": "Transfer crop-selected K/lambda, generate zero and density-scaled correction candidates, then select by the full-projection selection split before consulting PPL.",
+  "layer_index": 0,
+  "common_fit": {
+    "vector_dim": 16,
+    "subvector_dim": 4,
+    "prior_alpha": 0.5,
+    "calibration_samples": 256,
+    "selection_samples": 128,
+    "final_test_samples": 128,
+    "restarts": 2,
+    "max_iterations": 50,
+    "max_train_blocks": 50000,
+    "chunk_size": 4096,
+    "seed": 2026073001
+  },
+  "candidates": {
+    "q_proj": {
+      "candidate_id": "taskpq_k32_lr0p03_c0",
+      "requested_k": 32,
+      "lambda_ratio": 0.03,
+      "correction_count": 0,
+      "rows": 3200,
+      "cols": 3200,
+      "weight_count": 10240000,
+      "selection_status": "SELECTED_ON_SELECTION_SPLIT",
+      "selection_kind": "rate_target",
+      "selection_target": 1.2,
+      "candidate_results_sha256": "39b068237b22639d3c819ac30a915c10e8e12d2f41939a8e17159641b4664bae",
+      "selected_results_sha256": "d6d9a2ce530ae41b53a2783402985c4164c5ad31fe0ad472b86010167d734e75",
+      "source_sha256": "dba86ec08ceebe595aa8157b0462b7c6734ae4b0a8fbe2a7cf8039a0466d65e3",
+      "reconstruction_sha256": "023ace63b8764f980e15212075222e70cfb08d909cd73cdbdb5f51fe67e96d74",
+      "stream_sha256": "14977f4909bf59c264452f0e449ede9dd2045d909b41ac114276a3f92dc42ac6",
+      "total_bits": 10625544,
+      "total_bytes": 1328193,
+      "total_bpw": 1.03765078125,
+      "crop_candidate_id": "taskpq_k32_lr0p03_c256",
+      "crop_correction_count": 256,
+      "crop_weight_count": 204800,
+      "full_weight_count": 10240000,
+      "rejected_scaled_candidate_id": "taskpq_k32_lr0p03_c12800",
+      "rejected_scaled_correction_count": 12800,
+      "selection_weighted_output_nmse": 0.04837690560233059,
+      "rejected_selection_weighted_output_nmse": 0.11853767064310684
+    },
+    "k_proj": {
+      "candidate_id": "taskpq_k32_lr0p03_c0",
+      "requested_k": 32,
+      "lambda_ratio": 0.03,
+      "correction_count": 0,
+      "rows": 3200,
+      "cols": 3200,
+      "weight_count": 10240000,
+      "selection_status": "SELECTED_ON_SELECTION_SPLIT",
+      "selection_kind": "rate_target",
+      "selection_target": 1.2,
+      "candidate_results_sha256": "c8aa09cd995808817d33e54fae1edbe657ea90cf360ad202f2cfc56bcf08ac9f",
+      "selected_results_sha256": "415c9d8a460716d9b6bbe0240696fc7cad1a93fc8f583273efe3fb00a7353d79",
+      "source_sha256": "d3a923bc07e43c4022fe74e6c245078b85af512820979268cff6afb83069df27",
+      "reconstruction_sha256": "7d0ef8dae46b4f2880de4b81d7c8b3440e0513d579b8700f43d70a96cfd593a7",
+      "stream_sha256": "92688df44da92c944da28a361da574d450b6c360b4a8eac906278620d13b7b4b",
+      "total_bits": 11116088,
+      "total_bytes": 1389511,
+      "total_bpw": 1.08555546875,
+      "crop_candidate_id": "taskpq_k32_lr0p03_c512",
+      "crop_correction_count": 512,
+      "crop_weight_count": 204800,
+      "full_weight_count": 10240000,
+      "rejected_scaled_candidate_id": "taskpq_k32_lr0p03_c25600",
+      "rejected_scaled_correction_count": 25600,
+      "selection_weighted_output_nmse": 0.016897652480490504,
+      "rejected_selection_weighted_output_nmse": 0.028091096174555436
+    },
+    "v_proj": {
+      "candidate_id": "taskpq_k32_lr0_c0",
+      "requested_k": 32,
+      "lambda_ratio": 0.0,
+      "correction_count": 0,
+      "rows": 3200,
+      "cols": 3200,
+      "weight_count": 10240000,
+      "selection_status": "SELECTED_ON_SELECTION_SPLIT",
+      "selection_kind": "rate_target",
+      "selection_target": 1.2,
+      "candidate_results_sha256": "36a7fa63fb010de5ca7de63c82f1184312101f2192505cb924dd5cdc771ccf44",
+      "selected_results_sha256": "ee22c37d93684aafccab842ad249105f6dcbfbd486b3a6675530244e2df5a4d9",
+      "source_sha256": "f35e680923bf90702472b0ba08b865745866c414aab8dbad97162d02ed010e65",
+      "reconstruction_sha256": "83f11f1c4ea211e2a478b43546dca33896e303730732b096405a1df0cab28330",
+      "stream_sha256": "35d59d976543afc9a484a4586195665660f7b76ff1628a742e4c35a00054990c",
+      "total_bits": 11194840,
+      "total_bytes": 1399355,
+      "total_bpw": 1.09324609375,
+      "crop_candidate_id": "taskpq_k32_lr0_c64",
+      "crop_correction_count": 64,
+      "crop_weight_count": 204800,
+      "full_weight_count": 10240000,
+      "rejected_scaled_candidate_id": "taskpq_k32_lr0_c3200",
+      "rejected_scaled_correction_count": 3200,
+      "selection_weighted_output_nmse": 0.04199167016642787,
+      "rejected_selection_weighted_output_nmse": 0.051756802395677204
+    }
+  },
+  "model": {
+    "checkpoint_name": "bitnet_b1_58-3B",
+    "dtype": "float32",
+    "manifest_algorithm": "sha256(path\\0size\\0sha256\\n), paths sorted",
+    "manifest_sha256": "1e67487b3d01a708318da3a3ea58077c04098ce4c4fbe1d439ae52eb8e7329b9",
+    "files": [
+      {"path": "added_tokens.json", "size": 41, "sha256": "5eaa5ab81a3db19f2c7504eab1a193b4002ac9c90e302802465c02725698d478"},
+      {"path": "config.json", "size": 746, "sha256": "630ff014e5dd353f458fc46f0dbf2254f098c8e1e736e29ed696c2035dcce21b"},
+      {"path": "configuration_bitnet.py", "size": 9568, "sha256": "ac3d2893868836c97451805a26d7f45a4b4beb9d71bc28348621baa1333daad6"},
+      {"path": "generation_config.json", "size": 132, "sha256": "abd98c8955be4c79ab46a2123fc15e5379c97894744c1897a51953888dca7221"},
+      {"path": "model-00001-of-00003.safetensors", "size": 4993720872, "sha256": "95e96ab77dfad059bbd3f50cc0ef5a7e9c26a8ed4b96ef13398e582ffd12b7ec"},
+      {"path": "model-00002-of-00003.safetensors", "size": 4997878792, "sha256": "7a0c113cdbade2aaaf07ef545602f2e162d11ff01b535b1293bce14b5cd55b7b"},
+      {"path": "model-00003-of-00003.safetensors", "size": 3305993000, "sha256": "1d3e87b0b8c4e9858b6d65646091d27e280f7e51d49119c5a35f24eb7c0e5840"},
+      {"path": "model.safetensors.index.json", "size": 26242, "sha256": "8e06b9bbf3ac713efbaee6efad3cb4f72c27ea2c5a1c5727b91779ea2f8bd8ae"},
+      {"path": "modeling_bitnet.py", "size": 67985, "sha256": "a5435171f2aa058504439ea6c6426d1ed5b057f808f60293ad06a449416f5c35"},
+      {"path": "special_tokens_map.json", "size": 604, "sha256": "c515d6df512e1d09f6ce4f84fcab6961d46b6bf2e78e6ef1816be59beea308b8"},
+      {"path": "tokenization_bitnet.py", "size": 22501, "sha256": "1ce3689f3c5bdea4b19ca889f02c89c33eabe116ad051c6da11ca7b79c014ab1"},
+      {"path": "tokenizer.json", "size": 1843131, "sha256": "1552daf0b59fe263a27541ac46ed74c6b4b12a3b231dfe960e9a8a157c097dd9"},
+      {"path": "tokenizer.model", "size": 499723, "sha256": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347"},
+      {"path": "tokenizer_config.json", "size": 1388, "sha256": "64b7d793d77b5bd92a7f6fec3d106bcb5e007b8c8b1e02b657f6309e7af3729a"},
+      {"path": "utils_quant.py", "size": 4455, "sha256": "167a70cc2a6603bbae4dd551c25477e59fa7d7b8619bf7e4e46aa5df50f6e801"}
+    ]
+  },
+  "evaluation": {
+    "datasets": {
+      "wikitext2_test": {
+        "path_basename": "wikitext-test.arrow",
+        "file_sha256": "2b8a3efac7b468cbe6432edba5f55c21e435d93873acc6727431f08d5ed328ea",
+        "sequence_sha256": "3c0cb85b826b99a1a959360dad1c5b48aa15bee83e503d0a1b009ff062d6de11"
+      },
+      "c4_validation": {
+        "path_basename": "c4-validation.arrow",
+        "file_sha256": "10110c6e774efe08badf90b29ad3f1f1ac4218b27555936cb30a68322ba6c3cd",
+        "sequence_sha256": "9a26b81da476ff8933c889ad7ab4cd8c590b689f23619b1457961318305334ff"
+      }
+    },
+    "eval_sequences": 8,
+    "sequence_length": 2048,
+    "scenarios": [
+      {
+        "name": "q_only",
+        "projections": [
+          "q_proj"
+        ],
+        "max_relative_ppl_increase_pct": 1.0
+      },
+      {
+        "name": "k_only",
+        "projections": [
+          "k_proj"
+        ],
+        "max_relative_ppl_increase_pct": 1.0
+      },
+      {
+        "name": "v_only",
+        "projections": [
+          "v_proj"
+        ],
+        "max_relative_ppl_increase_pct": 1.0
+      },
+      {
+        "name": "qkv_joint",
+        "projections": [
+          "q_proj",
+          "k_proj",
+          "v_proj"
+        ],
+        "max_relative_ppl_increase_pct": 3.0
+      }
+    ]
+  },
+  "decision_rule": "Every single-projection scenario must stay within 1% relative PPL and the joint QKV scenario within 3% on both frozen datasets.",
+  "retuning_rule": "The zero-correction operating points above were frozen from the full-projection selection split before PPL. Do not select or retune candidates using the PPL sequences. A failure is a negative transfer result and requires a new protocol with new evaluation data."
+}

@@ -1,0 +1,101 @@
+{
+  "experiment": "entropy_constrained_task_pq_v2",
+  "generated_at": "2026-07-31 01:37:49",
+  "python": "3.10.19",
+  "numpy": "1.26.4",
+  "layer_index": 0,
+  "projections": [
+    "q_proj"
+  ],
+  "max_rows": null,
+  "row_scope": "full_projection",
+  "vector_dim": 16,
+  "subvector_dim": 4,
+  "codebook_sizes": [
+    32
+  ],
+  "lambda_ratios": [
+    0.03
+  ],
+  "lambda_definition": "ratio * mean(lambda0 task block distortion) / product_count",
+  "prior_alpha": 0.5,
+  "correction_counts": [
+    12800
+  ],
+  "rate_targets": [
+    1.2
+  ],
+  "nmse_targets": [
+    0.01
+  ],
+  "calibration_samples": 256,
+  "selection_samples": 128,
+  "final_test_samples": 128,
+  "restarts": 2,
+  "max_iterations": 50,
+  "convergence_policy": "all PQ components must stabilize both assignments and codebooks; nonconverged restarts are rejected",
+  "centroid_solver": "exhaustive ternary argmin",
+  "max_train_blocks": 50000,
+  "chunk_size": 4096,
+  "seed": 2026073001,
+  "stream_format": "ETPQV001",
+  "index_coder": "12-bit normalized static byte-rANS per PQ component",
+  "index_model": "exact component occupancy transmitted by weak-composition rank",
+  "sparse_coder": "global sorted positions with Rice gaps and 2-bit correction values",
+  "lossless_baseline_results": "external://lossless_codec_results.csv",
+  "lossless_baseline_policy": "all PASS bit-exact real-source codecs; same shape/count/source digest required",
+  "lossless_codec_count_per_projection": {
+    "q_proj": 6
+  },
+  "split_policy": "calibration fits/ranks; selection chooses; final test evaluates selected candidates only",
+  "claim_limit": "single-layer full-projection task-output rate-distortion only; no full-model PPL/downstream/GPU/PPA claim",
+  "provenance": [
+    {
+      "projection": "q_proj",
+      "weight_artifact": "external://layer0_q_proj_rows3200_5745f93a8aba57c8.npz",
+      "weight_sha256_16": "5745f93a8aba57c8",
+      "row_indices_sha256_16": "cf3b772bbf1164f6",
+      "shape": [
+        3200,
+        3200
+      ],
+      "row_scope": "full_projection",
+      "task_signal_artifact": "external://layer0_q_proj_task_signals.npz",
+      "activation_sha256_16": "b19b556f370704c3",
+      "row_importance_sha256_16": "2499d2e9ce233f75",
+      "activation_split": {
+        "calibration": [
+          0,
+          256
+        ],
+        "heldout": [
+          384,
+          512
+        ],
+        "selection": [
+          256,
+          384
+        ]
+      },
+      "sequence_split": {
+        "calibration": [
+          0,
+          4
+        ],
+        "heldout": [
+          6,
+          8
+        ],
+        "selection": [
+          4,
+          6
+        ]
+      },
+      "best_lossless_codec": "per_row_enumerative",
+      "best_lossless_bpw": 1.2834296875,
+      "lossless_codec_count": 6,
+      "lossless_source_sha256_16": "dba86ec08ceebe59",
+      "weight_metadata_projection": "q_proj"
+    }
+  ]
+}

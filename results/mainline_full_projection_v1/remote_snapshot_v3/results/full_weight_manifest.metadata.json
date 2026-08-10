@@ -1,0 +1,28 @@
+{
+  "argv": [
+    "scripts/extract_ternary_blocks.py",
+    "--repo-root",
+    "/home/wangmeiqi/bit_logic_memory/work/mainline_full_projection_v1/runtime",
+    "--model-roots",
+    "external://models/bitnet_b1_58-3B",
+    "--layer-indices",
+    "0",
+    "--projections",
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "--row-limit",
+    "0",
+    "--max-tensors",
+    "3",
+    "--output-dir",
+    "/home/wangmeiqi/bit_logic_memory/work/mainline_full_projection_v1/weights",
+    "--manifest",
+    "/home/wangmeiqi/bit_logic_memory/work/mainline_full_projection_v1/results/full_weight_manifest.csv"
+  ],
+  "tensor_count": 3,
+  "failures": [],
+  "fallback_used": false,
+  "seed": 20260716,
+  "row_limit": 0
+}

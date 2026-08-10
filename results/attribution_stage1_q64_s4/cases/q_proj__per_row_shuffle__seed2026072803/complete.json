@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "projection": "q_proj",
+  "source_kind": "per_row_shuffle",
+  "source_seed": 2026072803,
+  "candidate_count": 35,
+  "matched_rate_count": 40
+}

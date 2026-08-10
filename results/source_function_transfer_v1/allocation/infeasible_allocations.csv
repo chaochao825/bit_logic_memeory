@@ -1,0 +1,6 @@
+scope,fold,target_bpw,method,status,budget_bits,minimum_bits
+within_model_loo,heldout_layer0,0.5,uniform_pq,INFEASIBLE_MINIMUM_RATE,1576960,1586800
+within_model_loo,heldout_layer10,0.5,uniform_pq,INFEASIBLE_MINIMUM_RATE,1576960,1586800
+within_model_loo,heldout_layer20,0.5,uniform_pq,INFEASIBLE_MINIMUM_RATE,1576960,1586800
+within_model_loo,heldout_layer25,0.5,uniform_pq,INFEASIBLE_MINIMUM_RATE,1576960,1586800
+cross_model,train_3b_test_large,0.5,uniform_pq,INFEASIBLE_MINIMUM_RATE,3014656,3054016

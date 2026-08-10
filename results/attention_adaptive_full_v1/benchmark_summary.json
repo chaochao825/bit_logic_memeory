@@ -1,0 +1,12 @@
+{
+  "adaptive_sum_median_decode_seconds": 110.97025755001232,
+  "adaptive_total_bytes": 70080742,
+  "endpoint_count": 28,
+  "extra_adaptive_decode_seconds": 4.650350360112498,
+  "global_sum_median_decode_seconds": 106.31990718989982,
+  "global_total_bytes": 71610643,
+  "inference_compute_acceleration_claimed": false,
+  "io_break_even_bandwidth_bytes_per_second": 328986.17986344366,
+  "io_break_even_bandwidth_gigabytes_per_second": 0.00032898617986344366,
+  "saved_bytes": 1529901
+}

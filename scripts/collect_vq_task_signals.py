@@ -4,11 +4,12 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import sys
 import time
 from pathlib import Path
-from typing import Dict, Iterable
+from typing import Dict, Iterable, Sequence
 
 import numpy as np
 
@@ -70,6 +71,123 @@ def normalize_row_importance(mean_square: np.ndarray) -> np.ndarray:
     return np.maximum(values / mean, 1e-8)
 
 
+def _balanced_counts(total: int, buckets: int, capacity: int) -> list[int]:
+    if buckets <= 0 or total <= 0:
+        raise ValueError("total and buckets must be positive")
+    quotient, remainder = divmod(total, buckets)
+    counts = [quotient + (index < remainder) for index in range(buckets)]
+    if min(counts) <= 0 or max(counts) > capacity:
+        raise ValueError("sample budget cannot be distributed across sequences")
+    return counts
+
+
+def split_sample_schedule(
+    *,
+    total_samples: int,
+    importance_samples: int,
+    sequence_count: int,
+    sequence_capacity: int,
+) -> tuple[list[int], int]:
+    """Allocate disjoint calibration and evaluation sequences.
+
+    The first returned sequence group contains exactly ``importance_samples``
+    activations. The remaining sequences contain the evaluation activations, so
+    no causal context is shared across the two groups.
+    """
+    if not 0 < importance_samples < total_samples:
+        raise ValueError("importance_samples must be in (0, total_samples)")
+    if sequence_count < 2 or sequence_capacity <= 0:
+        raise ValueError("at least two non-empty sequences are required")
+    target = sequence_count * importance_samples / total_samples
+    feasible: list[int] = []
+    for calibration_sequences in range(1, sequence_count):
+        evaluation_sequences = sequence_count - calibration_sequences
+        if (
+            importance_samples <= calibration_sequences * sequence_capacity
+            and total_samples - importance_samples
+            <= evaluation_sequences * sequence_capacity
+        ):
+            feasible.append(calibration_sequences)
+    if not feasible:
+        raise ValueError("sample budgets exceed the available sequence capacity")
+    calibration_sequences = min(
+        feasible, key=lambda count: (abs(count - target), count)
+    )
+    schedule = _balanced_counts(
+        importance_samples, calibration_sequences, sequence_capacity
+    )
+    schedule.extend(
+        _balanced_counts(
+            total_samples - importance_samples,
+            sequence_count - calibration_sequences,
+            sequence_capacity,
+        )
+    )
+    return schedule, calibration_sequences
+
+
+def split_sample_schedule_three_way(
+    *,
+    total_samples: int,
+    importance_samples: int,
+    selection_samples: int,
+    sequence_count: int,
+    sequence_capacity: int,
+) -> tuple[list[int], int, int]:
+    """Allocate calibration, selection, and test samples to disjoint sequences."""
+
+    heldout_samples = total_samples - importance_samples - selection_samples
+    budgets = (importance_samples, selection_samples, heldout_samples)
+    if min(budgets) <= 0:
+        raise ValueError("all three sample budgets must be positive")
+    if sequence_count < 3 or sequence_capacity <= 0:
+        raise ValueError("at least three non-empty sequences are required")
+    targets = tuple(sequence_count * budget / total_samples for budget in budgets)
+    feasible: list[tuple[int, int, int]] = []
+    for calibration_sequences in range(1, sequence_count - 1):
+        for selection_sequences in range(1, sequence_count - calibration_sequences):
+            heldout_sequences = (
+                sequence_count - calibration_sequences - selection_sequences
+            )
+            counts = (
+                calibration_sequences,
+                selection_sequences,
+                heldout_sequences,
+            )
+            if all(
+                budget <= count * sequence_capacity
+                for budget, count in zip(budgets, counts)
+            ):
+                feasible.append(counts)
+    if not feasible:
+        raise ValueError("sample budgets exceed the available sequence capacity")
+    sequence_groups = min(
+        feasible,
+        key=lambda counts: (
+            sum(abs(count - target) for count, target in zip(counts, targets)),
+            counts,
+        ),
+    )
+    schedule: list[int] = []
+    for budget, count in zip(budgets, sequence_groups):
+        schedule.extend(_balanced_counts(budget, count, sequence_capacity))
+    return schedule, sequence_groups[0], sequence_groups[1]
+
+
+def selected_token_loss(
+    loss_function: object,
+    shift_logits: object,
+    shift_labels: object,
+    positions: Sequence[int],
+) -> object:
+    selected_logits = shift_logits[:, list(positions), :].contiguous()
+    selected_labels = shift_labels[:, list(positions)].contiguous()
+    return loss_function(
+        selected_logits.view(-1, selected_logits.shape[-1]),
+        selected_labels.view(-1),
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-dir", type=Path, required=True)
@@ -79,6 +197,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--calibration-sequences", type=int, default=8)
     parser.add_argument("--sequence-length", type=int, default=256)
     parser.add_argument("--max-activation-samples", type=int, default=1024)
+    parser.add_argument(
+        "--importance-activation-samples",
+        type=int,
+        default=256,
+        help=(
+            "Number of leading activation samples and disjoint source "
+            "sequences used to estimate LM-loss gradient/Fisher importance."
+        ),
+    )
+    parser.add_argument(
+        "--selection-activation-samples",
+        type=int,
+        default=None,
+        help=(
+            "Samples assigned to sequence-disjoint route selection. The default "
+            "splits the non-calibration samples equally between selection and test."
+        ),
+    )
     parser.add_argument("--seed", type=int, default=20260717)
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--output-dir", type=Path, default=Path("work/vq_task_signals"))
@@ -96,6 +232,21 @@ def main() -> int:
         raise SystemExit("calibration sequence count and length must be positive")
     if args.max_activation_samples <= 0:
         raise SystemExit("max activation samples must be positive")
+    if not 0 < args.importance_activation_samples < args.max_activation_samples:
+        raise SystemExit(
+            "importance activation samples must be in (0, max activation samples)"
+        )
+    selection_activation_samples = args.selection_activation_samples
+    if selection_activation_samples is None:
+        selection_activation_samples = (
+            args.max_activation_samples - args.importance_activation_samples
+        ) // 2
+    if not 0 < selection_activation_samples < (
+        args.max_activation_samples - args.importance_activation_samples
+    ):
+        raise SystemExit(
+            "selection activation samples must leave a non-empty final test split"
+        )
 
     import torch
     from datasets import Dataset
@@ -117,13 +268,20 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     print("LOADING_MODEL", flush=True)
-    model = BitnetForCausalLM.from_pretrained(
-        str(model_dir),
-        device_map={"": args.device},
-        low_cpu_mem_usage=True,
-        torch_dtype=torch.float16,
-        local_files_only=True,
-    )
+    load_kwargs = {
+        "low_cpu_mem_usage": True,
+        "dtype": torch.float16,
+        "local_files_only": True,
+    }
+    if importlib.util.find_spec("accelerate") is not None:
+        model = BitnetForCausalLM.from_pretrained(
+            str(model_dir), device_map={"": args.device}, **load_kwargs
+        )
+        model_load_strategy = "accelerate_device_map"
+    else:
+        model = BitnetForCausalLM.from_pretrained(str(model_dir), **load_kwargs)
+        model.to(args.device)
+        model_load_strategy = "explicit_model_to_device"
     model.eval()
     for parameter in model.parameters():
         parameter.requires_grad_(False)
@@ -144,9 +302,16 @@ def main() -> int:
         for layer_index in selected_layers
         for projection in selected_projections
     ]
-    samples_per_sequence = max(
-        1,
-        int(np.ceil(args.max_activation_samples / args.calibration_sequences)),
+    (
+        sample_schedule,
+        importance_sequence_count,
+        selection_sequence_count,
+    ) = split_sample_schedule_three_way(
+        total_samples=args.max_activation_samples,
+        importance_samples=args.importance_activation_samples,
+        selection_samples=selection_activation_samples,
+        sequence_count=args.calibration_sequences,
+        sequence_capacity=args.sequence_length - 1,
     )
     captured_inputs: Dict[tuple[int, str], list[np.ndarray]] = {
         key: [] for key in keys
@@ -198,64 +363,72 @@ def main() -> int:
     processed = 0
     started = time.time()
     try:
-        with torch.enable_grad():
-            for token_ids in token_sequences(
+        for sequence_index, token_ids in enumerate(
+            token_sequences(
                 dataset,
                 tokenizer,
                 args.sequence_length,
                 args.calibration_sequences,
-            ):
-                position_count = min(
-                    samples_per_sequence,
+            )
+        ):
+                position_count = sample_schedule[sequence_index]
+                current_positions = rng.choice(
                     args.sequence_length - 1,
-                )
-                current_positions = np.sort(
-                    rng.choice(
-                        args.sequence_length - 1,
-                        size=position_count,
-                        replace=False,
-                    )
+                    size=position_count,
+                    replace=False,
                 ).astype(np.int64)
+                is_importance_sequence = sequence_index < importance_sequence_count
                 output_refs.clear()
                 input_ids = torch.from_numpy(token_ids).view(1, -1).to(args.device)
-                logits = model(input_ids, use_cache=False).logits
-                shift_logits = logits[:, :-1, :].contiguous()
-                shift_labels = input_ids[:, 1:].contiguous()
-                loss = loss_function(
-                    shift_logits.view(-1, shift_logits.shape[-1]),
-                    shift_labels.view(-1),
+                grad_context = (
+                    torch.enable_grad() if is_importance_sequence else torch.no_grad()
                 )
+                with grad_context:
+                    logits = model(input_ids, use_cache=False).logits
                 missing = [key for key in keys if key not in output_refs]
                 if missing:
                     raise RuntimeError(f"projection outputs were not captured: {missing}")
-                ordered_outputs = [output_refs[key] for key in keys]
-                gradients = torch.autograd.grad(
-                    loss,
-                    ordered_outputs,
-                    retain_graph=False,
-                    create_graph=False,
-                    allow_unused=False,
-                )
-                for key, gradient in zip(keys, gradients):
-                    selected = gradient.detach()[
-                        0, current_positions.tolist(), :
-                    ].float()
-                    sum_square = (
-                        selected.square().sum(dim=0).cpu().double().numpy()
+                loss_value = "NA"
+                if is_importance_sequence:
+                    shift_logits = logits[:, :-1, :].contiguous()
+                    shift_labels = input_ids[:, 1:].contiguous()
+                    loss = selected_token_loss(
+                        loss_function,
+                        shift_logits,
+                        shift_labels,
+                        current_positions.tolist(),
                     )
-                    if key not in gradient_sum_square:
-                        gradient_sum_square[key] = sum_square
-                    else:
-                        gradient_sum_square[key] += sum_square
-                    gradient_samples[key] += int(selected.shape[0])
+                    ordered_outputs = [output_refs[key] for key in keys]
+                    gradients = torch.autograd.grad(
+                        loss,
+                        ordered_outputs,
+                        retain_graph=False,
+                        create_graph=False,
+                        allow_unused=False,
+                    )
+                    for key, gradient in zip(keys, gradients):
+                        selected = gradient.detach()[
+                            0, current_positions.tolist(), :
+                        ].float()
+                        sum_square = (
+                            selected.square().sum(dim=0).cpu().double().numpy()
+                        )
+                        if key not in gradient_sum_square:
+                            gradient_sum_square[key] = sum_square
+                        else:
+                            gradient_sum_square[key] += sum_square
+                        gradient_samples[key] += int(selected.shape[0])
+                    loss_value = f"{float(loss.item()):.6f}"
+                    del shift_logits, loss, gradients, ordered_outputs
                 processed += 1
                 print(
                     f"TASK_SIGNAL_PROGRESS={processed}/{args.calibration_sequences} "
-                    f"loss={float(loss.item()):.6f} "
+                    f"split={'calibration' if is_importance_sequence else 'evaluation'} "
+                    f"loss={loss_value} "
                     f"elapsed_s={time.time() - started:.2f}",
                     flush=True,
                 )
-                del logits, shift_logits, loss, gradients, ordered_outputs
+                del logits
                 output_refs.clear()
                 if processed >= args.calibration_sequences:
                     break
@@ -273,6 +446,11 @@ def main() -> int:
             captured_inputs[(layer_index, projection)], axis=0
         )[: args.max_activation_samples]
         count = gradient_samples[(layer_index, projection)]
+        if count != args.importance_activation_samples:
+            raise RuntimeError(
+                f"gradient sample count {count} does not match the strict "
+                f"calibration budget {args.importance_activation_samples}"
+            )
         raw_mean_square = gradient_sum_square[(layer_index, projection)] / max(
             1, count
         )
@@ -282,7 +460,7 @@ def main() -> int:
             / f"layer{layer_index}_{projection}_task_signals.npz"
         )
         metadata = {
-            "signal_type": "lm_loss_gradient_fisher_diag",
+            "signal_type": "calibration_lm_loss_gradient_fisher_diag",
             "dataset": dataset_name,
             "model_checkpoint": f"external://models/{model_dir.name}",
             "layer_index": layer_index,
@@ -292,6 +470,41 @@ def main() -> int:
             "sequence_length": args.sequence_length,
             "activation_samples": int(activations.shape[0]),
             "gradient_samples": count,
+            "importance_activation_samples": args.importance_activation_samples,
+            "importance_sequence_count": importance_sequence_count,
+            "selection_sequence_count": selection_sequence_count,
+            "row_importance_scope": "calibration_only",
+            "importance_loss_scope": "selected_calibration_positions",
+            "sequence_disjoint_calibration": True,
+            "sequence_disjoint_calibration_selection_heldout": True,
+            "selection_activation_samples": selection_activation_samples,
+            "heldout_activation_samples": int(activations.shape[0])
+            - args.importance_activation_samples
+            - selection_activation_samples,
+            "activation_split": {
+                "calibration": [0, args.importance_activation_samples],
+                "selection": [
+                    args.importance_activation_samples,
+                    args.importance_activation_samples
+                    + selection_activation_samples,
+                ],
+                "heldout": [
+                    args.importance_activation_samples
+                    + selection_activation_samples,
+                    int(activations.shape[0]),
+                ],
+            },
+            "sequence_split": {
+                "calibration": [0, importance_sequence_count],
+                "selection": [
+                    importance_sequence_count,
+                    importance_sequence_count + selection_sequence_count,
+                ],
+                "heldout": [
+                    importance_sequence_count + selection_sequence_count,
+                    args.calibration_sequences,
+                ],
+            },
             "quantized_input": args.quantize_activations,
         }
         np.savez_compressed(
@@ -326,6 +539,7 @@ def main() -> int:
                 "torch_version": torch.__version__,
                 "cuda_version": torch.version.cuda,
                 "device": args.device,
+                "model_load_strategy": model_load_strategy,
                 "elapsed_seconds": time.time() - started,
                 "artifacts": rows,
             },

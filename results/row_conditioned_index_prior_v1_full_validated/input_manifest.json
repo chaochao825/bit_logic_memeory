@@ -1,0 +1,29 @@
+[
+  {
+    "candidate_id": "taskpq_k32_lr0p03_c0",
+    "etpq_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\row_conditioned_full_etpq\\streams\\q_proj\\taskpq_k32_lr0p03_c0.etpq",
+    "etpq_sha256": "14977f4909bf59c264452f0e449ede9dd2045d909b41ac114276a3f92dc42ac6",
+    "projection": "q_proj",
+    "source_sha256": "dba86ec08ceebe595aa8157b0462b7c6734ae4b0a8fbe2a7cf8039a0466d65e3",
+    "weight_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\row_conditioned_full_weights\\layer0_q_proj_rows3200_5745f93a8aba57c8.npz",
+    "weight_sha256": "b6e1972c35b18131bad54dac91ceb1a6adc7c5266641986e21fa704cc5882b6e"
+  },
+  {
+    "candidate_id": "taskpq_k32_lr0p03_c0",
+    "etpq_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\row_conditioned_full_etpq\\streams\\k_proj\\taskpq_k32_lr0p03_c0.etpq",
+    "etpq_sha256": "92688df44da92c944da28a361da574d450b6c360b4a8eac906278620d13b7b4b",
+    "projection": "k_proj",
+    "source_sha256": "d3a923bc07e43c4022fe74e6c245078b85af512820979268cff6afb83069df27",
+    "weight_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\row_conditioned_full_weights\\layer0_k_proj_rows3200_55d6b9c588a6053e.npz",
+    "weight_sha256": "5adbc359707e4a0373e2fb5b0f1873ce9e606ab9b6ec85156395ee8e2694a9e3"
+  },
+  {
+    "candidate_id": "taskpq_k32_lr0_c0",
+    "etpq_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\row_conditioned_full_etpq\\streams\\v_proj\\taskpq_k32_lr0_c0.etpq",
+    "etpq_sha256": "35d59d976543afc9a484a4586195665660f7b76ff1628a742e4c35a00054990c",
+    "projection": "v_proj",
+    "source_sha256": "f35e680923bf90702472b0ba08b865745866c414aab8dbad97162d02ed010e65",
+    "weight_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\row_conditioned_full_weights\\layer0_v_proj_rows3200_9e3fe159fb637b66.npz",
+    "weight_sha256": "96e642e7527455ffa09b30378b33fea3fb15787ae742e3c9a361b32fefe953cb"
+  }
+]

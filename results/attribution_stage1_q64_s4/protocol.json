@@ -1,0 +1,145 @@
+{
+  "experiment": "ternary_vq_information_attribution_v1",
+  "generated_at": "2026-07-28 10:46:03",
+  "layer_index": 0,
+  "projections": [
+    "q_proj",
+    "k_proj",
+    "v_proj"
+  ],
+  "source_kinds": [
+    "real",
+    "matched_marginal_iid",
+    "per_row_shuffle",
+    "zero_mask_sign_shuffle"
+  ],
+  "null_seed_base": 2026072801,
+  "null_seed_count": 4,
+  "planned_pilot_null_seed_count": 8,
+  "formal_expansion_gate_eligible": false,
+  "methods": [
+    "scalar",
+    "vq",
+    "pq",
+    "task_pq"
+  ],
+  "vector_dim": 16,
+  "pq_subvector_dim": 4,
+  "vq_codebook_sizes": [
+    16,
+    64
+  ],
+  "pq_codebook_sizes": [
+    4,
+    16,
+    64
+  ],
+  "rate_targets": [
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5
+  ],
+  "calibration_samples": 64,
+  "selection_samples": 64,
+  "final_test_samples": 64,
+  "max_rows": 64,
+  "restarts": 1,
+  "max_iterations": 4,
+  "max_train_blocks": 10000,
+  "chunk_size": 4096,
+  "weight_dir": "external://weights/blocks",
+  "signal_dir": "external://task_signals/task_signals",
+  "artifact_provenance": [
+    {
+      "projection": "q_proj",
+      "layer_index": 0,
+      "weight_artifact": "external://layer0_q_proj_rows256_6d549163a7118ac8.npz",
+      "weight_crop_shape": [64, 3200],
+      "weight_crop_sha256_16": "e1d79ac71282113c",
+      "row_indices_sha256_16": "ae7b53aa95477898",
+      "task_signal_artifact": "external://layer0_q_proj_task_signals.npz",
+      "activation_sha256_16": "b19b556f370704c3",
+      "row_importance_sha256_16": "2499d2e9ce233f75",
+      "row_importance_scope": "calibration_only",
+      "activation_split": {
+        "calibration": [0, 256],
+        "selection": [256, 384],
+        "heldout": [384, 512]
+      },
+      "sequence_split": {
+        "calibration": [0, 4],
+        "selection": [4, 6],
+        "heldout": [6, 8]
+      }
+    },
+    {
+      "projection": "k_proj",
+      "layer_index": 0,
+      "weight_artifact": "external://layer0_k_proj_rows256_1ec983439078d05d.npz",
+      "weight_crop_shape": [64, 3200],
+      "weight_crop_sha256_16": "0329d4c36552d21d",
+      "row_indices_sha256_16": "774b43ef902fb62b",
+      "task_signal_artifact": "external://layer0_k_proj_task_signals.npz",
+      "activation_sha256_16": "b19b556f370704c3",
+      "row_importance_sha256_16": "66ff35f9ad330c51",
+      "row_importance_scope": "calibration_only",
+      "activation_split": {
+        "calibration": [0, 256],
+        "selection": [256, 384],
+        "heldout": [384, 512]
+      },
+      "sequence_split": {
+        "calibration": [0, 4],
+        "selection": [4, 6],
+        "heldout": [6, 8]
+      }
+    },
+    {
+      "projection": "v_proj",
+      "layer_index": 0,
+      "weight_artifact": "external://layer0_v_proj_rows256_3955845c0ef46a79.npz",
+      "weight_crop_shape": [64, 3200],
+      "weight_crop_sha256_16": "f99bf5cfc7234b09",
+      "row_indices_sha256_16": "5e12fe3bec941aba",
+      "task_signal_artifact": "external://layer0_v_proj_task_signals.npz",
+      "activation_sha256_16": "b19b556f370704c3",
+      "row_importance_sha256_16": "b94e130c7ce005b2",
+      "row_importance_scope": "calibration_only",
+      "activation_split": {
+        "calibration": [0, 256],
+        "selection": [256, 384],
+        "heldout": [384, 512]
+      },
+      "sequence_split": {
+        "calibration": [0, 4],
+        "selection": [4, 6],
+        "heldout": [6, 8]
+      }
+    }
+  ],
+  "provenance_validation": {
+    "status": "PASS",
+    "validated_artifact_count": 3,
+    "validated_at": "2026-07-28",
+    "checks": [
+      "weight_projection_and_layer_identity",
+      "calibration_only_row_importance",
+      "disjoint_activation_and_sequence_splits",
+      "payload_counts_and_shapes",
+      "input_payload_hash_binding"
+    ]
+  },
+  "primary_rate": "stream_bpw",
+  "selection_tracks": {
+    "weight_mse": "selection_weight_mse",
+    "task_weighted_output": "selection_weighted_output_nmse"
+  },
+  "split_policy": "declared calibration/selection/final-test; no candidate final-test evaluation before selection",
+  "task_metric": "fixed real activation covariance and calibration Fisher row weights",
+  "task_pq_approximation": "block-diagonal across d-vectors and product-subspaces",
+  "matched_marginal_iid_definition": "global empirical-count-conditional permutation; exchangeable with O(1/n) dependence",
+  "expansion_gate": "not evaluated; fewer than eight null seeds, so z-scores are exploratory diagnostics",
+  "claim_limit": "controls overlap; no additive percentage attribution"
+}

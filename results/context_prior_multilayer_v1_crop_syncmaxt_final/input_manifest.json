@@ -1,0 +1,218 @@
+[
+  {
+    "endpoint": "layer0_q_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer0_q_proj.npz",
+    "representation_sha256": "4ae61a8636053e765b1e413684d82d0fcc71d4f814556f4e59d27d7bba44a8a0",
+    "source_file_sha256": "011215c04dce336cb7b47b9b39d712855f3f2e56fe90eb947d782a431ec0eecc",
+    "source_matrix_sha256": "b4a9c085f00074d3b742a985d6f43a34c38003422bcaa91494e9d6f8a800e1d0",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer0_q_proj_rows256_6d549163a7118ac8.npz"
+  },
+  {
+    "endpoint": "layer0_k_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer0_k_proj.npz",
+    "representation_sha256": "1b2c287e84902f71626eb61e017df0ac121ada16ac2f079f2218de4072e50b00",
+    "source_file_sha256": "820983e18867d82d160e5091c84e973813c93bd91842d27f7c9dab3d0cc26d83",
+    "source_matrix_sha256": "7342724bb8b4684c488e95b9be566b6b10b74e5aae7be5f50ea72dee1e8b0466",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer0_k_proj_rows256_1ec983439078d05d.npz"
+  },
+  {
+    "endpoint": "layer0_v_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer0_v_proj.npz",
+    "representation_sha256": "3c2802d76f4ca1705979905c9ca49a17d310d9ebf7e0e8055a08c9ca5953b5d5",
+    "source_file_sha256": "ba383e30b70f5fe4f3a885593887b0bfc2650ddd7d65f743aaa094bd91517d27",
+    "source_matrix_sha256": "b615da9394159c66862d656325d54b2192b4af852285e29f3d280b111f75d6b0",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer0_v_proj_rows256_3955845c0ef46a79.npz"
+  },
+  {
+    "endpoint": "layer0_o_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer0_o_proj.npz",
+    "representation_sha256": "9d838d9ac488eb2d8f0a68fb4ea7fa67258fda9ec6ee56b4d6f4b900b378aed5",
+    "source_file_sha256": "0c51d94f109a17de47d8f36973630ecaa3702fbeeae41d298edb5ce91bc523a1",
+    "source_matrix_sha256": "0e65ba01edb399693829fbf629af9c8fbca6d7001b826787e7bdceb593503939",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer0_o_proj_rows256_a4ec1c3c48792372.npz"
+  },
+  {
+    "endpoint": "layer0_up_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer0_up_proj.npz",
+    "representation_sha256": "1e16bdea0dd6d7635af175a0200174dfa5c6c608fe8919b5c649aa9fba93f829",
+    "source_file_sha256": "c298c50f501eb90727665f0bdd5ed5f281ec694a831a3b39069d440c311ce082",
+    "source_matrix_sha256": "99d1818822cfa0c420ad5ed3dff8f54d05834728230e9dee39173accf4b5ddae",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer0_up_proj_rows256_53afd26ffba1612e.npz"
+  },
+  {
+    "endpoint": "layer0_down_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer0_down_proj.npz",
+    "representation_sha256": "4e449127b825dd326c5555f0b43544d3f8f2e5977ad0fea79d1f5a75385b6e75",
+    "source_file_sha256": "1ca645bc0a845fe1fa6ae351db3f3a24458777ffc1c64258d51ad2af60c72094",
+    "source_matrix_sha256": "c3006b4bbac9b0b7006e4704066d3113e60c57c10b81630e73a4fda763ab506b",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer0_down_proj_rows256_b14dff744fec0721.npz"
+  },
+  {
+    "endpoint": "layer10_q_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer10_q_proj.npz",
+    "representation_sha256": "e0e06e841ec3e1e456caf9242da90c33b69850b568b1865889585cef2b4fc4f5",
+    "source_file_sha256": "db50f570c49095cb1ffb13772e8644fc22b320f4cd6234a9b047eddb4ca58e94",
+    "source_matrix_sha256": "2b0b7fea4d777a51b3de5165ef5ce4fb00c70425743f3933bb2a6bf5b151ef39",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer10_q_proj_rows256_f8215aae5e6198bb.npz"
+  },
+  {
+    "endpoint": "layer10_k_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer10_k_proj.npz",
+    "representation_sha256": "0ff5cbfde79b0b94358ccc26a37c8eaa065b937f2169024fde93fd72f13cbc2b",
+    "source_file_sha256": "01d4aec14b0b145496806918b3ad88b8dcbe1e5795f60495f6ca5662bd6f1f80",
+    "source_matrix_sha256": "f2f51b7bc1f85ab1b4666381d8b58cd9618dd4c8472b94d4a0fcc9b7a52f0c40",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer10_k_proj_rows256_7a9629ca17f62208.npz"
+  },
+  {
+    "endpoint": "layer10_v_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer10_v_proj.npz",
+    "representation_sha256": "381ec4c40f97c2d267bbb172525edaef2bb1e242c7fde79d406ba0dd54532bf7",
+    "source_file_sha256": "77dc2e253ff8c20fe0b53611514e8534118608d329c70bf8677e732107b1b8d4",
+    "source_matrix_sha256": "7f2002fe9c6bc1da9851be9a6133f93e6b27fe8986e56109feaa1c46a0ad7d88",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer10_v_proj_rows256_871270640522977d.npz"
+  },
+  {
+    "endpoint": "layer10_o_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer10_o_proj.npz",
+    "representation_sha256": "3ce7c06207609f0c782d5d2da2cb14dbc25f658534f4fefff97df21c274e085b",
+    "source_file_sha256": "9da7dcdfd85cd961affaf1ee99f8522e6125f0da97104c9a502eb05df8577893",
+    "source_matrix_sha256": "8b8e6ccc30601111e8018e45903afda135a34686f2954ae3b890b1a30f772284",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer10_o_proj_rows256_82217b724ac675f3.npz"
+  },
+  {
+    "endpoint": "layer10_up_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer10_up_proj.npz",
+    "representation_sha256": "5f117a3c49eb7e17b26a9827437ca719f9e3a9cc09cd84c4c09d349693fa1429",
+    "source_file_sha256": "6cf342c8205e449a7658e82e8bbf82d1e3accf7be77f93d7b60da870c872030b",
+    "source_matrix_sha256": "6222ca78624d456fdab3fd95f372bfaf4d41b6dc65e12a0ebd5f70cabfccb2fd",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer10_up_proj_rows256_04ce1b196a9536c5.npz"
+  },
+  {
+    "endpoint": "layer10_down_proj",
+    "evaluation_scope": "development",
+    "representation_path": "representations\\layer10_down_proj.npz",
+    "representation_sha256": "e85e886dfff708bbd41955ee841530ec2d8e2ce46a407a5843e99c10cf9e8cd0",
+    "source_file_sha256": "d82051534d72884b754dae62bb434dcc1636ca407b5b6a7cc0bd20b0df55d2df",
+    "source_matrix_sha256": "f8cd9837465a04ba5dafa0962dce67f1ea1fd8a1d2a4b92fc9ca7fdbcc261eef",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer10_down_proj_rows256_a98ed5d262b844d7.npz"
+  },
+  {
+    "endpoint": "layer20_q_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer20_q_proj.npz",
+    "representation_sha256": "938577823f335d4c5dc48aa9ed778be1f9fd7bef2773d6246e77b166e3306467",
+    "source_file_sha256": "0b478f0ea414e145e2cdfe0924601b210a8b78f0669552d9fc975a977782b9d6",
+    "source_matrix_sha256": "7921996d6bfdd154f0d5a336ab3fad0802d609a2214d8609866175947ee55622",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer20_q_proj_rows256_d8c7c384ac6fb9d1.npz"
+  },
+  {
+    "endpoint": "layer20_k_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer20_k_proj.npz",
+    "representation_sha256": "2ded910656ba5cab97163ff655c9f95e249f56c0e52d931a533b81021d04468e",
+    "source_file_sha256": "ac455e6b74e65071a89efcb526707b3a997bbaa1010b46ea85a608bbb17c4ac7",
+    "source_matrix_sha256": "d31b5b9d79b5157c75496cd9888ecb79c5315ac287dce7f478c1aee9827b891b",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer20_k_proj_rows256_b3ac074fcf30f05d.npz"
+  },
+  {
+    "endpoint": "layer20_v_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer20_v_proj.npz",
+    "representation_sha256": "bab4fe09ec0a6a996f4ffed5ff3fb29530ddc229c502675106c1e5f8ede0c044",
+    "source_file_sha256": "bab57300227f31c3d0fedccf314f6bbfc50d1c2160f6adc5f6dc3f922cbca5c5",
+    "source_matrix_sha256": "d90740bc802f73816daff7dcb7bc414afe478749cfe27ec4be9167fb0a1138a0",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer20_v_proj_rows256_d01b356dd89a0770.npz"
+  },
+  {
+    "endpoint": "layer20_o_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer20_o_proj.npz",
+    "representation_sha256": "d0c0a638084b6891f0656fec0dae1a246a94c0cec373bef450890bc7a526dce5",
+    "source_file_sha256": "6d73b890d93799a36808928b176cd804e769c5cb739d1d007f2a9e0caf44c1a3",
+    "source_matrix_sha256": "2cdd7c2fdd2b1ac92f371d2e529a59276a79c85cac07243c86184a4d182c1c33",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer20_o_proj_rows256_5eea4c1d9d91b01b.npz"
+  },
+  {
+    "endpoint": "layer20_up_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer20_up_proj.npz",
+    "representation_sha256": "7d71cca4f151c8d73b4aea337209a76d370fd8cb779ec12b28d4b783810d0c25",
+    "source_file_sha256": "b775a1347eb1ae7221c9349d9bd6d072a743d4ff7a6731114883f370480c81ea",
+    "source_matrix_sha256": "d8db2da21a30e9d7551790b9a038396ea5ecce6e5f571e5c5c1f629d1314daf4",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer20_up_proj_rows256_138de7bb0806f825.npz"
+  },
+  {
+    "endpoint": "layer20_down_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer20_down_proj.npz",
+    "representation_sha256": "d323ac0214cf68d01cfd898816ba1c1e0ba6545437e6b3fb500c9c3cc3624d0a",
+    "source_file_sha256": "17af31d928066e0482e1c49e2ef98dd8c1094ddd9975253dc4afe2595015d12d",
+    "source_matrix_sha256": "b4188ba68afcafe6297dfef2bd86e86b2b4dd670b65c9a1727878c8c004dd971",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer20_down_proj_rows256_2e525eabada86c81.npz"
+  },
+  {
+    "endpoint": "layer25_q_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer25_q_proj.npz",
+    "representation_sha256": "5056c5d391478a4ad58e230b4b51fe433ed559118aab4bc9c895ccb6d620746d",
+    "source_file_sha256": "199eeee91e863557f252d04ccfb3a2f251eb0a70e334bf0920509fb94580f393",
+    "source_matrix_sha256": "665a4c05a361ebc276253f21a08bbc5f819cf45d3eff231d7789d11b04b3959c",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer25_q_proj_rows256_88c525c114e393db.npz"
+  },
+  {
+    "endpoint": "layer25_k_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer25_k_proj.npz",
+    "representation_sha256": "6e6f193a2f9c4a3cc928791ad385c06d0c576d510ffe645a28ec86a7b069ba6d",
+    "source_file_sha256": "86f49e9aa1a325a266a16e3b8996379dd9b421adab088850ad3030e25e34eb1a",
+    "source_matrix_sha256": "b9cee4d1a37da4f48534200e5c057fad2aaa2adc10eae3c78029c7bd2c0c033e",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer25_k_proj_rows256_cc1148ef6831212c.npz"
+  },
+  {
+    "endpoint": "layer25_v_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer25_v_proj.npz",
+    "representation_sha256": "6973565466851d0f7de1f9328938f63d894fc108e588f3e6c3183850ecf5d1d7",
+    "source_file_sha256": "9731584b4a8223e1ef6f35866036c87db85bf17682d2ae7df07706feafad7141",
+    "source_matrix_sha256": "c4767788bea1a6ea3e9cdab480db5c6955a4b9fe26e7c0a4b26eabe4da66aed6",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer25_v_proj_rows256_a062041aa7c2f54b.npz"
+  },
+  {
+    "endpoint": "layer25_o_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer25_o_proj.npz",
+    "representation_sha256": "0dfb668e1bcc8f45003df6d82b06ebe424f6437f5a4454f69b7d855d3ba063ae",
+    "source_file_sha256": "5641ac3ddd19920f1aeefa247c90d6b52636de6d534ffeda55ed322c8909063f",
+    "source_matrix_sha256": "b736767740fa9bed08f22dc144c2683e8a12d2565a6712d7cdf9d95a1267bb78",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer25_o_proj_rows256_5101da93e2847521.npz"
+  },
+  {
+    "endpoint": "layer25_up_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer25_up_proj.npz",
+    "representation_sha256": "e3028a2ab71de417c41baa9da298d7147cc94b32ccd220b119fe78bc99ae2d95",
+    "source_file_sha256": "59057deb46411855132d690c8205d576de486fb247a3714076c46a246f644b9f",
+    "source_matrix_sha256": "9524e54f77a8f344f212b15724074ceb5b93bb66c4aa4c062dbed3364762b304",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer25_up_proj_rows256_adc4d3962980ce9a.npz"
+  },
+  {
+    "endpoint": "layer25_down_proj",
+    "evaluation_scope": "confirmation",
+    "representation_path": "representations\\layer25_down_proj.npz",
+    "representation_sha256": "0dfbb324aca833e4df9dbbe08c0640ec61844db072de72cbccbd3cd746a9745a",
+    "source_file_sha256": "b7d9e00da9623ee50c61a6dc3e5c66f3fbdbc1bb1fdb5e12ccd70825ce0ddf3a",
+    "source_matrix_sha256": "68f3b6c4f0e2e6c71ba0a9d33ba05baa0f6666edd164cb6ae6dfea3f221c2d8d",
+    "source_path": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\synthesis_calibrated_vq_v3\\cross_projection_weights\\layer25_down_proj_rows256_691ca2341979798a.npz"
+  }
+]

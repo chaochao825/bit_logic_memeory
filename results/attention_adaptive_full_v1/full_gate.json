@@ -1,0 +1,49 @@
+{
+  "checks": {
+    "all_frozen_endpoints_complete": true,
+    "all_real_and_control_streams_roundtrip": true,
+    "confirmation_all_projection_gain": true,
+    "confirmation_qkv_gain": true,
+    "no_source_fallback": true,
+    "positive_each_confirmation_layer_qkv_aggregate": true,
+    "positive_each_qkv_projection_median": true,
+    "positive_qkv_endpoint_fraction": true,
+    "real_above_matched_marginal_iid_q95": true,
+    "real_above_per_row_shuffle_q95": false
+  },
+  "conditional_ecvq_status": "closed_full_gate_failed",
+  "confirmation_all_projection_gain_bpw": 0.028072959710743802,
+  "confirmation_control_q95_gain_bpw": {
+    "matched_marginal_iid": -0.0037718619791666666,
+    "per_row_shuffle": 0.10897142578125
+  },
+  "confirmation_layer_qkv_gain_bpw": {
+    "20": 0.09145,
+    "25": 0.13500520833333332
+  },
+  "confirmation_positive_qkv_endpoint_fraction": 1.0,
+  "confirmation_projection_median_gain_bpw": {
+    "k_proj": 0.13678164062499998,
+    "q_proj": 0.12659140625,
+    "v_proj": 0.076309765625
+  },
+  "confirmation_qkv_gain_bpw": 0.11322760416666666,
+  "endpoint_count": 28,
+  "pass": false,
+  "real_minus_control_q95_bpw": {
+    "matched_marginal_iid": 0.11699946614583333,
+    "per_row_shuffle": 0.004256178385416656
+  },
+  "thresholds": {
+    "all_real_and_control_streams_roundtrip": true,
+    "fail_action": "retain projection-adaptive fixed-index recoding result and do not run conditional ECVQ",
+    "minimum_confirmation_all_projection_aggregate_gain_bpw": 0.02,
+    "minimum_confirmation_qkv_aggregate_gain_bpw": 0.05,
+    "minimum_positive_qkv_confirmation_endpoint_fraction": 0.75,
+    "minimum_real_qkv_gain_above_each_control_q95_bpw": 0.03,
+    "no_source_fallback": true,
+    "pass_action": "open conditional ECVQ stage",
+    "require_positive_each_confirmation_layer_qkv_aggregate": true,
+    "require_positive_each_qkv_projection_confirmation_median": true
+  }
+}

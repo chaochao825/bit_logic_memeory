@@ -1,0 +1,2 @@
+method,stream,stream_bytes,prefix_bits,metadata_bits,packed_ternary_bits,compressed_payload_bits,total_file_bits,total_bpw,source_sha256,exact_source_reconstruction
+direct_base3_zlib,external://v4-work/cross_projection/layer0_k_proj_d16_kg32_kl4_q2_l32_h0p125_calibration_lm_loss_gradient_fisher_diag_s20299609/streams/direct_ternary.sctrn,141307,128.0,3480.0,1310720.0,1126848.0,1130456.0,1.379951171875,e7059947c667206e126e3cfe891d8c5b962340f39fd0537bee8c8cbf442f784a,True

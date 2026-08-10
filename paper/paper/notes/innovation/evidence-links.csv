@@ -1,0 +1,8 @@
+innovation_id,claim_id,issue_id,artifact_path,what_to_verify,status,notes
+I1,C1,EXP-03,results/synthesis_calibrated_vq_v4/cross_projection/suite_summary.csv,Cross-projection complete rate and sequence-disjoint selection/final-test distortion,verified,Six layer-0 projections with frozen 4/2/2 split
+I1,C4,EXP-08,results/synthesis_calibrated_vq_v4/hardware/dc_optimizer_audit.csv,Mapped area and delay relative to direct,verified,Seven PASS_WITH_WAIVER plus three explained WARN rows; all ten pass secondary report health
+I2,C4,EXP-07,results/synthesis_calibrated_vq_v4/hardware/dc_optimizer_audit.csv,Synthesis-gated regional decision and direct fallback,verified,Legacy V3 cost model is explicitly rejected as non-transferable
+I3,C3,EXP-01,results/synthesis_calibrated_vq_v4/cross_projection/suite_summary.csv,Exact decode and complete byte count versus direct stream,verified,K alone is below 1.58 and none beat direct
+I4,C2,EXP-04,results/synthesis_calibrated_vq_v4/low_rank_cross_projection/low_rank_vs_sparse_summary.csv,Sparse versus weighted low rank at one selection NMSE gate,verified,Low rank is factor-only estimate; only selected K among correction candidates sees final test
+I5,C5,EXP-06,results/synthesis_calibrated_vq_v4/hardware_window_scan/window_scan_summary.csv,Exact relation incidence versus positive term proxy,verified,Structural proxy not PPA
+I5,C7,EXP-08,results/synthesis_calibrated_vq_v4/hardware/multicase_yosys.csv,RTL lint simulation and synthesis closure,verified,Generated direct approximate and exact-residual variants

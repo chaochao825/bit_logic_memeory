@@ -1,0 +1,28 @@
+{
+  "calibration_samples": 256,
+  "case_count": 6,
+  "factor_bits": 8,
+  "heldout_evaluation_policy": "preferred_operating_point_only",
+  "low_rank_payload_is_complete_stream": false,
+  "model_dir": "external://v4-work/cross_projection_models",
+  "nmse_limit": 0.001,
+  "operating_point_selection_split": "selection",
+  "ranks": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    96,
+    128,
+    192,
+    256
+  ],
+  "selection_samples": 128,
+  "selection_uses_heldout": false,
+  "signal_dir": "external://v4-work/cross_projection_signals",
+  "sparse_root": "external://v4-work/cross_projection",
+  "weight_dir": "external://v4-work/cross_projection_weights"
+}

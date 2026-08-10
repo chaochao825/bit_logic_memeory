@@ -1,0 +1,9 @@
+scope,target_bpw,combined_nmse,best_baseline,best_baseline_nmse,relative_gain,material_win
+cross_model,0.75,0.11164570727447276,projection_sensitivity_only,0.1790304731524049,0.37638712947247194,True
+cross_model,1.0,0.058767833355880685,projection_sensitivity_only,0.12217755277051856,0.5189964766583428,True
+cross_model,1.2,0.032680613764035214,projection_sensitivity_only,0.04460656453071279,0.26735864759246913,True
+cross_model,1.4,0.01311231079504225,projection_sensitivity_only,0.019799943638832872,0.3377601959772463,True
+within_model_loo_aggregate,0.75,0.11517104089730683,projection_sensitivity_only,0.11157930849951812,-0.0321899503240264,False
+within_model_loo_aggregate,1.0,0.06198333912516592,projection_sensitivity_only,0.03849589985343567,-0.6101283347357329,False
+within_model_loo_aggregate,1.2,0.03278053156114298,projection_sensitivity_only,0.02073081458627665,-0.5812466714570388,False
+within_model_loo_aggregate,1.4,0.002854504003679587,projection_sensitivity_only,0.0066737131566395845,0.5722764918597557,True

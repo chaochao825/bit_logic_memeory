@@ -1,0 +1,61 @@
+{
+  "protocol_version": 1,
+  "protocol_status": "locally_pre_specified_not_publicly_preregistered",
+  "frozen_at": "2026-08-01",
+  "hypothesis": "Ternary row-distribution classes predict fixed task-PQ code indices strongly enough to reduce the complete physical index stream after transmitting every class ID and conditional model.",
+  "representation_contract": {
+    "fixed_codebooks": true,
+    "fixed_indices": true,
+    "fixed_sparse_corrections": true,
+    "retraining": false,
+    "distortion_change": false,
+    "ppl_change": false
+  },
+  "row_class_contract": {
+    "features": "per-row counts of {-1,0,+1} only",
+    "fit_fraction": 0.5,
+    "split_seed": 2026080101,
+    "smoothing_alpha": 0.5,
+    "class_counts": [1, 2, 4, 8, 16, 32],
+    "primary_class_count": 16,
+    "class_ids_transmitted": true,
+    "class_models_transmitted": true,
+    "integrated_class_header_bits": 48
+  },
+  "null_contract": {
+    "kind": "permuted_row_class_labels",
+    "preserves_class_sizes": true,
+    "class_counts": [16],
+    "seed_base": 2026080201,
+    "seed_count": 16
+  },
+  "decision_contract": {
+    "minimum_complete_physical_gain_bpw": 0.01,
+    "require_positive_heldout_cross_entropy_gain": true,
+    "require_real_gain_above_null_q95": true,
+    "crop_scope_is_exploratory_only": true,
+    "full_scope_required_for_support": true
+  },
+  "scopes": {
+    "crop": {
+      "etpq_root": "results/entropy_constrained_task_pq_v2_20260730",
+      "weight_dir": "work/synthesis_calibrated_vq_v3/cross_projection_weights",
+      "rows": 64,
+      "candidates": {
+        "q_proj": "taskpq_k32_lr0p03_c256",
+        "k_proj": "taskpq_k32_lr0p03_c512",
+        "v_proj": "taskpq_k32_lr0_c64"
+      }
+    },
+    "full": {
+      "etpq_root": "results/mainline_full_projection_v1/etpq",
+      "weight_dir": "work/mainline_full_projection_v1/weights",
+      "rows": 3200,
+      "candidates": {
+        "q_proj": "taskpq_k32_lr0p03_c0",
+        "k_proj": "taskpq_k32_lr0p03_c0",
+        "v_proj": "taskpq_k32_lr0_c0"
+      }
+    }
+  }
+}

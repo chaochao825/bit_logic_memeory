@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -48,6 +49,17 @@ class CollectHierarchicalVqDcTest(unittest.TestCase):
         self.assertAlmostEqual(parsed["total_power_mw"], 1.972)
         self.assertAlmostEqual(parsed["leakage_power_uw"], 12.05)
 
+    def test_warning_id_counter_distinguishes_constant_and_unused_cells(self) -> None:
+        text = "\n".join(
+            [
+                "Warning: output is constant. (LINT-52)",
+                "Warning: output is constant. (LINT-52)",
+                "Warning: cell does not drive. (LINT-1)",
+            ]
+        )
+        self.assertEqual(collect.count_warning_id(text, "LINT-52"), 2)
+        self.assertEqual(collect.count_warning_id(text, "LINT-1"), 1)
+
     def test_only_known_min_capacitance_artifact_is_waived(self) -> None:
         known = """
         min_capacitance
@@ -57,8 +69,39 @@ class CollectHierarchicalVqDcTest(unittest.TestCase):
         max_transition
         N937 (dont_touch) 0.100000 0.200000 -0.100000 (VIOLATED)
         """
+        repeated_known = """
+        min_capacitance
+        N937 (dont_touch) 0.000100 0.000000 -0.000100 (VIOLATED)
+        N938 (dont_touch) 0.000100 0.000000 -0.000100 (VIOLATED)
+        """
         self.assertTrue(collect.is_known_min_capacitance_waiver(known))
+        self.assertTrue(
+            collect.is_known_min_capacitance_waiver(repeated_known)
+        )
         self.assertFalse(collect.is_known_min_capacitance_waiver(other))
+        self.assertTrue(
+            collect.drc_constraints_clean_or_waived(2, 2, repeated_known)
+        )
+        self.assertFalse(
+            collect.drc_constraints_clean_or_waived(2, 1, repeated_known)
+        )
+
+    def test_artifact_root_accepts_wrapper_and_recovered_layouts(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            run_dir = Path(temporary)
+            recovered = run_dir / "stages" / "syn" / "artifacts"
+            recovered.mkdir(parents=True)
+            self.assertEqual(collect.synthesis_artifact_root(run_dir), recovered)
+
+            wrapped = (
+                run_dir
+                / "remote_bundle"
+                / "stages"
+                / "syn"
+                / "artifacts"
+            )
+            wrapped.mkdir(parents=True)
+            self.assertEqual(collect.synthesis_artifact_root(run_dir), wrapped)
 
 
 if __name__ == "__main__":

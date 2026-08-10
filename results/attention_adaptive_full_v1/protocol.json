@@ -1,0 +1,127 @@
+{
+  "protocol_version": 1,
+  "protocol_status": "pre_specified_before_full_matrix_decision_outputs",
+  "frozen_at": "2026-08-05",
+  "decision_question": "Does a projection-adaptive probability model reduce complete executable PQ storage on full BitNet matrices, and is the gain specific to trained-weight structure rather than matched-marginal or row-shuffled controls?",
+  "source_contract": {
+    "checkpoint_root": "/home/wangmeiqi/zhuoziying/BitBitforward/bitnet_b1_58-3B",
+    "checkpoint_index": "model.safetensors.index.json",
+    "synthetic_fallback_allowed": false,
+    "cached_crop_allowed_for_decision": false,
+    "ternary_rule": "clip(round(W / mean(abs(W))), -1, 1)",
+    "required_values": [-1, 0, 1]
+  },
+  "endpoint_contract": {
+    "development_layers": [0, 10],
+    "confirmation_layers": [20, 25],
+    "projections": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "tensor_templates": {
+      "q_proj": "model.layers.{layer}.self_attn.q_proj.weight",
+      "k_proj": "model.layers.{layer}.self_attn.k_proj.weight",
+      "v_proj": "model.layers.{layer}.self_attn.v_proj.weight",
+      "o_proj": "model.layers.{layer}.self_attn.o_proj.weight",
+      "gate_proj": "model.layers.{layer}.mlp.gate_proj.weight",
+      "up_proj": "model.layers.{layer}.mlp.up_proj.weight",
+      "down_proj": "model.layers.{layer}.mlp.down_proj.weight"
+    }
+  },
+  "representation_contract": {
+    "method": "mse_product_vq",
+    "vector_dim": 16,
+    "subvector_dim": 4,
+    "requested_k": 32,
+    "distortion": "mse",
+    "entropy_lambda": 0.0,
+    "seed": 2026080501,
+    "endpoint_seed_derivation": "base + layer*1000 + projection_index*10",
+    "max_iterations": 30,
+    "max_train_blocks": 50000,
+    "chunk_size": 4096,
+    "fixed_codebooks_across_probability_models": true,
+    "fixed_indices_across_probability_models": true,
+    "fixed_reconstruction_across_probability_models": true
+  },
+  "dispatch_contract": {
+    "q_proj": {"method": "row_histogram", "classes": 16},
+    "k_proj": {"method": "row_histogram", "classes": 16},
+    "v_proj": {"method": "row_histogram", "classes": 16},
+    "o_proj": {"method": "global"},
+    "gate_proj": {"method": "global"},
+    "up_proj": {"method": "global"},
+    "down_proj": {"method": "global"}
+  },
+  "row_split": {
+    "fit_fraction": 0.5,
+    "seed": 2026080502,
+    "smoothing_alpha": 0.5
+  },
+  "rate_contract": {
+    "format": "executable CTXPQ v1",
+    "frequency_precision_bits": 12,
+    "frequency_storage_bits": 16,
+    "charge_complete_file_size": true,
+    "charge_side_latent_model": true,
+    "charge_side_latent_stream": true,
+    "charge_all_frequency_tables": true,
+    "charge_headers_framing_codebooks_and_padding": true,
+    "baseline": "global CTXPQ for the identical canonical PQ representation",
+    "primary_metric": "global_ctxpq_bpw - dispatched_ctxpq_bpw"
+  },
+  "control_contract": {
+    "scope": "q_proj, k_proj, and v_proj only",
+    "kinds": ["matched_marginal_iid", "per_row_shuffle"],
+    "development_seed_count": 4,
+    "confirmation_seed_count": 8,
+    "seed_base": 2026080601,
+    "fit_policy": "fit the real-source PQ codebooks once, then reassign each control source to those frozen codebooks",
+    "row_model_policy": "fit and transmit a fresh row-histogram model for each control source using the same frozen split and class count",
+    "interpretation": "controls attribute contextual-rate gain under a fixed real-trained transform; they are not independently optimized rate-distortion competitors"
+  },
+  "full_gate": {
+    "all_real_and_control_streams_roundtrip": true,
+    "no_source_fallback": true,
+    "minimum_confirmation_all_projection_aggregate_gain_bpw": 0.02,
+    "minimum_confirmation_qkv_aggregate_gain_bpw": 0.05,
+    "minimum_positive_qkv_confirmation_endpoint_fraction": 0.75,
+    "require_positive_each_qkv_projection_confirmation_median": true,
+    "require_positive_each_confirmation_layer_qkv_aggregate": true,
+    "minimum_real_qkv_gain_above_each_control_q95_bpw": 0.03,
+    "pass_action": "open conditional ECVQ stage",
+    "fail_action": "retain projection-adaptive fixed-index recoding result and do not run conditional ECVQ"
+  },
+  "performance_contract": {
+    "decode_warmups": 1,
+    "decode_repetitions": 5,
+    "packed_ternary_baseline": true,
+    "metrics": [
+      "complete_stream_bytes",
+      "median_decode_seconds",
+      "p95_decode_seconds",
+      "decoded_weight_throughput",
+      "io_break_even_bandwidth_bytes_per_second"
+    ],
+    "claim_rule": "entropy recoding alone is not inference compute acceleration; claim only measured load/decode benefit or a stated I/O break-even"
+  },
+  "conditional_ecvq_stage": {
+    "status": "closed_until_full_gate_passes",
+    "objective": "distortion + lambda * conditional_code_length",
+    "context": "frozen row-histogram classes computed only from source ternary row counts",
+    "required_comparison": [
+      "fixed MSE PQ plus global prior",
+      "fixed MSE PQ plus projection-adaptive prior",
+      "global entropy-constrained PQ",
+      "conditional entropy-constrained PQ"
+    ],
+    "matched_distortion_required": true,
+    "complete_executable_rate_required": true,
+    "no_claim_before_gate": true
+  }
+}

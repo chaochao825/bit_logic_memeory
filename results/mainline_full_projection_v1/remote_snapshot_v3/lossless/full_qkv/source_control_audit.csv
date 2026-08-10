@@ -1,0 +1,4 @@
+projection,source_kind,source_seed,source_sha256_16,global_histogram_exact,identity_expected,identity_exact,row_histogram_expected,row_histogram_exact,zero_mask_expected,zero_mask_exact,mean_row_histogram_l1,max_row_histogram_l1,changed_fraction,invariant_pass
+q_proj,real,0,dba86ec08ceebe59,True,True,True,True,True,True,True,0.0,0,0.0,True
+k_proj,real,0,d3a923bc07e43c40,True,True,True,True,True,True,True,0.0,0,0.0,True
+v_proj,real,0,f35e680923bf9070,True,True,True,True,True,True,True,0.0,0,0.0,True
