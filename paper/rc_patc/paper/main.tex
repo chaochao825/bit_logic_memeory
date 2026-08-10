@@ -1,0 +1,581 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{threeparttable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+
+\definecolor{exactblue}{HTML}{0072B2}
+\definecolor{lossygreen}{HTML}{009E73}
+\definecolor{openorange}{HTML}{D55E00}
+\definecolor{softgray}{HTML}{666666}
+\newcommand{\verified}{\textcolor{lossygreen}{\textsc{Verified}}}
+\newcommand{\supported}{\textcolor{exactblue}{\textsc{Supported}}}
+\newcommand{\openitem}[1]{\textcolor{openorange}{[OPEN: #1]}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+
+\title{What Survives Ternarization?\\
+Row-Conditioned, Projection-Adaptive Coding for Native BitNet Weights}
+
+\author{\IEEEauthorblockN{Anonymous Authors}
+\IEEEauthorblockA{Artifact-backed working draft}}
+
+\maketitle
+
+\begin{abstract}
+\textbf{Historical working draft.} This manuscript predates the adverse
+Source--Function transfer gate and the repository's accepted
+Information-to-Topology decision; RC-PATC is retained as a prototype rather
+than the current novelty claim.
+Native ternary language models begin at an information budget of at most
+$\log_2 3=1.585$ bits per weight, so methods designed to quantize continuous
+weights toward two bits do not directly identify what information remains after
+ternarization. We separate exact source information, lossy functional
+rate--distortion, and fixed-circuit topology, then study the first two on a
+BitNet b1.58 3B checkpoint. Full layer-0 Q/K/V matrices require 1.263964
+bit/weight under complete per-row enumerative coding and 1.280073 bit/weight
+under a 16-table row-cluster rANS format. Across four layers, conditioning
+frozen product-quantizer indices on a source-only row-composition class reduces
+the complete Q/K/V stream by 0.099603 bit/weight (8.94\%); all 12 endpoints are
+positive. Per-row shuffling retains nearly all this gain, attributing it to
+row-wise ternary composition rather than within-row order. Model-level tests
+show a different asymmetry: a layer-0 V-only task-aware PQ stream at 1.093246
+bit/weight changes WikiText-2 and C4 perplexity by 0.587\% and 0.273\%, while
+the tested Q-only and K-only points fail a frozen 1\% gate and joint QKV fails
+its frozen 3\% gate. These
+findings motivate RC-PATC, a row-conditioned, projection-adaptive ternary codec
+that defaults to an exact row-aware stream and enables lossy modes only after an
+untouched quality gate. The existing streams support a layer-0 Q/K-exact,
+V-lossy calculation of 1.218991 bit/weight; a unified cross-layer container,
+second-model validation, and fused runtime remain open. No inference-speed or
+hardware-PPA claim is made.
+\end{abstract}
+
+\begin{IEEEkeywords}
+BitNet, ternary weights, entropy coding, vector quantization, rate--distortion,
+large language model compression
+\end{IEEEkeywords}
+
+\paragraph{Historical status.}
+This working draft predates the adverse Source--Function transfer gate and the
+repository's accepted Information-to-Topology decision. RC-PATC is retained as
+an evidence-backed prototype, not the current core novelty claim. Later results
+and the authoritative decision surface are recorded in the repository research
+history and control-plane status.
+
+\section{Introduction}
+
+BitNet b1.58 trains language models with weights in
+$\{-1,0,+1\}$~\cite{ma2024bitnet,ma2025bitnet2b4t}. This alphabet removes
+general weight multiplication and has a nominal uniform-source cost of
+$\log_2 3\approx1.585$ bits per weight (bpw)~\cite{shannon1948communication},
+but it does not determine the
+shortest exact checkpoint representation or the minimum rate that preserves the
+model function. Those are different questions.
+
+Recent extreme-low-bit methods improve continuous-weight quantization through
+high-dimensional codebooks, residual stages, and task-aware objectives
+~\cite{egiazarian2024aqlm,vanbaalen2024gptvq,liu2024vptq,
+tseng2024quipsharp,tseng2024qtip}. BiSCo-LLM instead maps real-valued chunks to
+binary spherical codes and amortizes compact neural decoders across Transformer
+module categories~\cite{shao2026bisco}; the representation follows binary
+spherical quantization (BSQ) developed for visual tokenization
+~\cite{zhao2024bsq}. These methods establish that random-looking coordinate
+order does not preclude useful lossy rate--distortion. They do not establish
+which source statistic or error allocation is useful after the weights are
+already ternary.
+
+Our earlier shared-decoder and exact-residual experiments also give a cautionary
+result: moving source information into a decoder or logic network does not make
+that information free. Exact residual positions, decoder parameters, selectors,
+and mapped circuitry can erase the apparent saving. We therefore ask:
+
+\begin{quote}
+For native ternary LLM weights, which measured information survives complete
+byte accounting and model-level quality gates, and how should a codec route
+between exact and lossy representations?
+\end{quote}
+
+Figure~\ref{fig:overview} summarizes the resulting RC-PATC design. A
+source-only row-composition latent is shared by an exact entropy path and an
+optional PQ-index probability model. A layer/projection router starts from the
+exact path and accepts a lossy candidate only after a disjoint model-quality
+gate. This is a rate--distortion compiler, not a claim that conditional coding,
+PQ, or mixed precision is new.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  node distance=5mm and 9mm,
+  box/.style={draw, rounded corners=1.5pt, minimum height=8mm, align=center, inner sep=4pt},
+  route/.style={box, minimum width=33mm},
+  arrow/.style={-{Latex[length=2mm]}, line width=0.7pt}
+]
+\node[box, fill=softgray!10, minimum width=24mm] (w) {Native ternary $W_u$\\source digest};
+\node[box, fill=softgray!7, right=4mm of w, yshift=10mm, minimum width=27mm] (row) {Row histogram\\$h_r=(n_{-},n_0,n_{+})$};
+\node[route, fill=exactblue!10, right=4mm of row, minimum width=28mm] (exact) {Exact row stream\\enumerative / rANS};
+\node[box, fill=softgray!7, right=4mm of w, yshift=-10mm, minimum width=27mm] (task) {Calibration-only\\task distortion};
+\node[route, fill=lossygreen!10, right=4mm of task, minimum width=28mm] (pq) {Ternary PQ\\global or $p(z\mid C_r)$};
+\node[box, fill=openorange!10, right=6mm of exact, yshift=-10mm, minimum width=28mm] (router) {Layer/projection router\\exact by default};
+\node[box, fill=softgray!10, right=4mm of router, minimum width=25mm] (out) {Mode map + streams\\quality gate};
+\draw[arrow] (w) -- (row);
+\draw[arrow] (row) -- (exact);
+\draw[arrow] (w) -- (task);
+\draw[arrow] (task) -- (pq);
+\draw[arrow] (exact.east) -| (router.north);
+\draw[arrow] (pq.east) -| (router.south);
+\draw[arrow] (router) -- (out);
+\end{tikzpicture}
+\caption{RC-PATC separates exact source information from functional
+rate--distortion. The same row-composition class may condition an exact trit
+model or a PQ-index model, but lossy mode selection closes only on model-level
+quality. Every unpassed unit uses the exact stream.}
+\label{fig:overview}
+\end{figure*}
+
+The current contributions and boundaries are:
+
+\begin{itemize}[leftmargin=*]
+  \item We use complete executable streams and null controls to show that the
+  full-matrix contextual controls and crop-scale exact controls identify
+  row-wise ternary-composition heterogeneity rather than within-row ordering.
+  \item We demonstrate a source-only row-conditioned model for frozen ternary
+  PQ indices. It saves 8.94\% across 12 Q/K/V endpoints without changing the
+  codebook, assignments, reconstruction, or distortion.
+  \item We show that local distortion does not determine acceptable mode:
+  layer-0 V passes a frozen PPL gate while Q, K, and joint QKV fail. This
+  motivates projection/layer routing with exact fallback.
+  \item We retain the unfinished parts: the current mixed point is a supported
+  calculation from standalone streams, the Python decoder is slower, and
+  cross-layer quality, a unified container, and fused execution remain open.
+\end{itemize}
+
+\section{Related Work}
+
+\subsection{Exact Neural-Weight Coding}
+
+Context-adaptive neural-weight coding is established. DeepCABAC combines
+context-adaptive arithmetic coding with rate-aware quantization
+~\cite{wiedemann2019deepcabac}, while NNCodec implements the ISO/IEC neural
+network coding workflow~\cite{becking2023nncodec}. Recent systems emphasize
+that a useful exact codec must also have small state and high-throughput
+consumption: Shannonic approaches entropy with compact tables
+~\cite{ibrahim2026shannonic}, and a tile-aligned ANS design integrates
+on-the-fly decompression with LLM inference~\cite{tan2026shannonllm}. Our claim
+is not a new ANS variant. We identify and audit a native-ternary row statistic
+that can drive an exact deployment format.
+
+\subsection{Entropy-Constrained and Task-Aware VQ}
+
+ECVQ optimizes distortion plus code length~\cite{chou1989ecvq}; conditional
+ECVQ extends the rate term to side information~\cite{garrido1995cecvq}; and
+entropy-constrained product VQ includes conditional feature-index codes
+~\cite{lightstone1994ecpvq}. Conditional index coding is therefore not novel.
+For LLMs, AQLM uses additive codebooks~\cite{egiazarian2024aqlm}, GPTVQ uses a
+Hessian-informed vector objective~\cite{vanbaalen2024gptvq}, and VPTQ adds
+residual and outlier quantization~\cite{liu2024vptq}. RC-PATC differs in its
+native-ternary source, complete physical stream, null-controlled conditioning
+signal, and exact-or-lossy policy.
+
+\subsection{Lookup-Free Codes and Runtime}
+
+BiSCo-LLM replaces explicit real-valued VQ centroids with binary spherical
+codes and category-shared neural decoders, then adds residual BSQ, protected
+channels, and recovery distillation~\cite{shao2026bisco}. Table~\ref{tab:bisco}
+states the relationship without comparing numbers across different models.
+BiSCo's own discussion identifies mixed-rate allocation and fused binary-code
+kernels as open directions. VQ-LLM independently shows that practical VQ speed
+requires a codebook-centric fused dataflow~\cite{liu2025vqllm}. Similarly,
+entropy recoding alone cannot accelerate RC-PATC inference.
+
+\begin{table*}[t]
+\centering
+\caption{Representation boundary between BiSCo-LLM and RC-PATC.}
+\label{tab:bisco}
+\begin{tabular}{L{0.16\textwidth}L{0.36\textwidth}L{0.39\textwidth}}
+\toprule
+Dimension & BiSCo-LLM & RC-PATC \\
+\midrule
+Source & Real-valued pretrained weights & Native $\{-1,0,+1\}$ BitNet weights \\
+Primary representation & Binary spherical codes plus shared neural decoder & Exact ternary stream or explicit ternary PQ indices \\
+Extra capacity & Residual BSQ and protected channels & Lower-rate PQ candidate; exact fallback for rejected units \\
+Adaptation & Module-category codec and recovery distillation & Row-conditioned rate plus layer/projection quality routing \\
+Accounting & Codes, decoders, protected payload, LoRA, metadata & Payload, row labels/models, codebooks, mode map, states, framing, digest \\
+Current runtime & Materialize decoded weights for standard GEMM & Offline Python decode; compiled/fused consumption is open \\
+Core question & Codebook-free reconstruction near two bits & Information and tolerable distortion after ternarization \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Native ternary execution is itself well studied. Bitnet.cpp provides packed
+ternary inference kernels~\cite{wang2025bitnetcpp}, while TOM maps ternary
+contents into standard-cell read-only logic~\cite{guan2026tom}. Fixed hardwiring
+is orthogonal: it moves weight information into topology rather than proving a
+smaller source code. We use earlier hardwired negative/mixed results only to
+reject a global logic-compression narrative.
+
+\section{Problem Formulation}
+
+Let unit $u$ identify a layer/projection matrix
+$W_u\in\{-1,0,+1\}^{M_u\times N_u}$. We separate two quantities.
+
+\subsection{Exact Source Rate}
+
+An exact stream $s_u$ must reconstruct $W_u$ and its source digest. Its rate is
+\begin{equation}
+R_u^{\mathrm{exact}}=\frac{8|s_u|}{M_uN_u}.
+\end{equation}
+The byte count includes probability models, class labels, states, offsets,
+padding, framing, and integrity fields. The nominal $\log_2 3$ is a source
+reference, not a complete-codec measurement.
+
+For row $r$, define
+\begin{equation}
+h_r=\big[n_r(-1),n_r(0),n_r(+1)\big],\qquad C_r=g(h_r),
+\end{equation}
+where $g$ is a frozen histogram clustering rule. The potential ideal-rate gain
+of a row class is associated with
+\begin{equation}
+I(T;C)=H(T)-H(T\mid C),
+\end{equation}
+but the primary metric remains physical bytes after transmitting $C$, its
+models, and framing.
+
+\subsection{Functional Rate--Distortion}
+
+For reconstruction $\widehat W_u$ and error $E_u=W_u-\widehat W_u$, a local
+task-aware surrogate can be written
+\begin{equation}
+D_u(E_u)=\mathrm{tr}\!\left(G_uE_u\Sigma_uE_u^\top\right),
+\end{equation}
+where $\Sigma_u$ is an activation covariance and $G_u$ is an output or
+Fisher/Hessian weighting. This surrogate ranks local candidates; it is not the
+final model-quality metric.
+
+For a PQ index $Z$ and row class $C$, fixed-index recoding changes
+$H(Z)$ to $H(Z\mid C)$ but leaves $\widehat W$ unchanged. A conditional ECVQ
+assignment would instead use
+\begin{equation}
+z^*=\arg\min_z d_{\mathrm{task}}(b,c_z)
+       +\lambda[-\log_2 p(z\mid C)],
+\label{eq:cecvq}
+\end{equation}
+which is established prior art and is an open ablation here, not a claimed
+invention.
+
+\subsection{Global Mode Selection}
+
+Let $m_u$ select an exact or lossy physical candidate for unit $u$. The intended
+compiler objective is
+\begin{equation}
+\min_{\{m_u\}}\ \sum_u R_u(m_u)
+\quad\text{s.t.}\quad
+\Delta Q(\{m_u\})\leq\epsilon,
+\label{eq:router}
+\end{equation}
+where $\Delta Q$ is measured model-level degradation. Because substitutions
+interact, $\Delta Q$ is not assumed additive. Selection must use a disjoint
+split, test promising combinations, and evaluate the final assignment once on
+an untouched suite.
+
+\section{RC-PATC}
+
+\subsection{Exact Fail-Closed Path}
+
+The rate-optimal diagnostic is per-row enumerative coding: transmit a row's
+three symbol counts and its rank within the corresponding type class. The
+deployment-oriented path clusters row histograms into a small number of
+classes, transmits each class ID, and rANS-codes trits with the class table. It
+gives up a small amount of rate for bounded table state and a simpler parallel
+decoder. Every unit begins in this exact mode.
+
+\subsection{Task-Aware Ternary PQ}
+
+Weights are grouped into short ternary vectors. Codewords are constrained to
+the ternary alphabet, and assignment is optimized with calibration-only
+activation/Fisher information. The complete ETPQ representation contains
+ternary codebooks, component indices, static rANS occupancy models, framing,
+and source/reconstruction digests. Sparse corrections are optional candidates;
+at full layer-0 scale the tested singleton-ranked correction prefixes were
+rejected before PPL because they worsened selection NMSE.
+
+\subsection{Row-Conditioned Fixed-Index Recoding}
+
+The implemented contextual path keeps every codeword and index fixed and
+replaces a global component model $p(z_j)$ with $p(z_j\mid C_r)$. Row classes
+are derived only from source ternary counts; they do not inspect activations,
+outputs, PQ assignments, or evaluation targets. The stream charges row labels,
+all conditional occupancy tables, rANS states, padding, lengths, headers, and
+digests. Consequently, any rate change is exactly lossless with respect to the
+already selected lossy reconstruction.
+
+\subsection{Projection-Adaptive Dispatch}
+
+RC-PATC retains the contextual prior only where its physical stream is smaller
+than the matched global stream. More importantly, it retains a lossy matrix only
+after model-level quality passes. The current evidence supports V but rejects
+the tested Q and K points. The proposed cross-layer compiler will build a
+candidate frontier for every unit, use beam search with pairwise interaction
+checks on a selection split, and fall back to exact mode after any failed gate.
+This full router is \openitem{not yet executed}.
+
+\subsection{Physical Container and Runtime Boundary}
+
+The final rate must be
+\begin{align}
+R_{\mathrm{total}}=\frac{1}{\sum_u M_uN_u}\big(&B_{\mathrm{payload}}+
+B_{\mathrm{row\ labels}}+B_{\mathrm{models}}\nonumber\\
+&+B_{\mathrm{codebooks}}+B_{\mathrm{mode\ map}}+B_{\mathrm{meta}}\big),
+\end{align}
+with all terms measured in bits. Offline entropy streams and the resident
+compute representation are different artifacts. Exact streams may decode into
+packed ternary tiles; lossy streams may decode once into fixed-width PQ indices
+or feed a fused codebook-centric kernel. Cold-load latency and steady-state
+tokens/s must be reported separately.
+
+\section{Experimental Protocol}
+
+\subsection{Source and Scope}
+
+The verified source is \path{1bitLLM/bitnet_b1_58-3B}. Canonical ternary tensors
+are loaded in FP32 and closed by shape, trit counts, and SHA-256. BF16 loading
+changed 5,907 layer-0 Q trits at threshold and was rejected. Exact and PPL
+experiments use full $3200\times3200$ layer-0 Q/K/V matrices. The contextual
+study uses layers 0, 10, 20, and 25 and seven projection families, for 28 full
+matrices; Q/K/V receive the row prior and the other families use the identical
+global stream.
+
+\subsection{Quality and Controls}
+
+Model screening uses eight fixed 2,048-token sequences from WikiText-2 test
+~\cite{merity2016wikitext} and C4 validation~\cite{raffel2020t5}. Candidates
+are frozen before PPL, and source, stream, model, dtype, dataset, token sequence,
+and scenario identities are fail-closed. The frozen criterion requires both
+relative PPL changes to be at most 1\% for each single-projection replacement
+and at most 3\% for joint QKV.
+
+Four source views distinguish mechanisms:
+
+\begin{enumerate}[leftmargin=*]
+  \item real ternary weights;
+  \item matched-marginal IID via a whole-matrix permutation;
+  \item per-row shuffle, preserving every row histogram but destroying order;
+  \item zero-mask/sign shuffle, preserving selected lower-order invariants.
+\end{enumerate}
+
+Class-size-preserving label permutations test spurious association between row
+class and PQ indices. All primary rate results use executable files, not ideal
+entropy alone.
+
+\subsection{Result Status}
+
+\verified{} denotes a machine-readable artifact plus an audit. \supported{}
+denotes arithmetic composition of independently verified artifacts without a
+new unified run. \openitem{Open} denotes a preregistered or specified experiment
+whose result is not filled in.
+
+\section{Results}
+
+\subsection{Exact Information Is Row-Conditioned}
+
+Table~\ref{tab:exact} reports complete full-projection streams. Enumerative
+coding is the best measured rate; row-cluster rANS is only 0.016109 bpw above it
+on aggregate while using 16 shared symbol tables. Both reconstruct every trit.
+
+\begin{table}[t]
+\centering
+\caption{Full layer-0 exact rates (bpw). All streams round-trip.}
+\label{tab:exact}
+\begin{tabular}{lrrrr}
+\toprule
+Projection & Enum. & Row-cl. & Per-row & B3+Zstd \\
+\midrule
+Q & 1.283430 & 1.299523 & 1.304384 & 1.371164 \\
+K & 1.248009 & 1.264202 & 1.268962 & 1.334073 \\
+V & 1.260454 & 1.276494 & 1.281495 & 1.337610 \\
+\midrule
+QKV & \textbf{1.263964} & 1.280073 & 1.284947 & 1.347616 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The order and shuffle attribution was run on deterministic $64\times3200$
+Q/K/V crops, not on the full matrices in Table~\ref{tab:exact}. On those crops,
+order-1/order-2 models do not beat order 0, matched-global shuffling removes
+0.220--0.331 bpw of row-aware advantage, and row-preserving shuffles retain it.
+This crop-scale evidence points to row-distribution heterogeneity rather than
+long horizontal grammar; full-projection exact null controls remain open.
+
+\subsection{Row Composition Predicts Frozen PQ Indices}
+
+Every one of the 12 full Q/K/V endpoints benefits from fixed-index contextual
+recoding. Table~\ref{tab:context} reports aggregate complete streams. The
+seven-projection result is smaller because O, gate, up, and down deliberately
+reuse their global streams and save zero bytes.
+
+\begin{table}[t]
+\centering
+\caption{Physical fixed-index contextual recoding.}
+\label{tab:context}
+\begin{tabular}{lrrr}
+\toprule
+Scope & Global & Conditional & Gain \\
+\midrule
+Development Q/K/V & 1.117342 & 1.031363 & 0.085978 \\
+Confirmation Q/K/V & 1.109692 & 0.996464 & 0.113228 \\
+All Q/K/V & 1.113517 & 1.013914 & 0.099603 \\
+All seven projections & 1.155905 & 1.131210 & 0.024695 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The confirmation real-source gain is 0.113228 bpw. Its matched-marginal q95 is
+$-0.003772$ bpw, excluding a global-histogram explanation. Its per-row-shuffle
+q95 is 0.108971 bpw, however, leaving only 0.004256 bpw beyond the row-preserved
+control. This fails the frozen 0.03-bpw attribution gate. Row composition is
+sufficient for nearly all measured fixed-codebook rate gain; evidence for
+additional within-row rate structure is weak.
+
+\subsection{Functional Tolerance Is Projection-Specific}
+
+Table~\ref{tab:ppl} gives the fail-closed layer-0 model screen. K has the lowest
+local activation NMSE but fails both PPL gates. V has higher local NMSE yet
+passes. Joint QKV compounds errors and fails most strongly. A local metric is
+therefore useful for candidate generation but cannot authorize replacement.
+
+\begin{table}[t]
+\centering
+\caption{Layer-0 task-aware PQ screen. Per-dataset relative PPL gates are 1\% for single projections and 3\% for joint QKV.}
+\label{tab:ppl}
+\begin{tabular}{lrrrrl}
+\toprule
+Mode & bpw & Act. NMSE & Wiki $\Delta$ & C4 $\Delta$ & Gate \\
+\midrule
+Q only & 1.037651 & 0.044018 & 4.479\% & 2.929\% & Fail \\
+K only & 1.085555 & 0.015672 & 2.511\% & 1.606\% & Fail \\
+V only & 1.093246 & 0.037472 & 0.587\% & 0.273\% & Pass \\
+QKV & 1.072151 & -- & 8.561\% & 5.311\% & Fail \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Because Q and K exact streams reproduce the original matrices, summing their
+row-cluster files with the passing V stream gives
+\begin{align}
+R_{\mathrm{QKV}}
+ &=\frac{13{,}307{,}120+12{,}945{,}432+11{,}194{,}840}
+ {3\times3200^2}\nonumber\\
+ &=1.218990625\ \mathrm{bpw}\approx1.218991\ \mathrm{bpw}.
+\end{align}
+This is 4.772\% below the all-row-cluster QKV rate and inherits the V-only PPL
+changes. It is a \supported{} layer-0 result: the three standalone streams are
+verified, but no unified RC-PATC container or cross-layer assignment has yet
+been run.
+
+\subsection{Storage Does Not Yet Imply Speed}
+
+Across the 12 contextual endpoints, the global and row-conditioned streams use
+17,103,615 and 15,573,714 bytes, respectively. An isolated alternating-order
+Python benchmark sums to 26.789 s for global decode and 31.196 s for contextual
+decode. All contextual endpoints are slower, and the I/O break-even is only
+0.347 MB/s. The present implementation is an offline storage result, not a
+practical load-time or inference acceleration.
+
+\section{Submission Closure Experiments}
+
+Table~\ref{tab:status} separates the evidence already suitable for the paper
+from the experiments needed for a strong method/system claim.
+
+\begin{table*}[t]
+\centering
+\caption{Evidence ledger. Open rows must not be promoted into factual claims.}
+\label{tab:status}
+\begin{tabular}{L{0.25\textwidth}L{0.15\textwidth}L{0.49\textwidth}}
+\toprule
+Item & Status & Closure condition \\
+\midrule
+Exact row-aware source coding & \verified{} & Full layer-0 Q/K/V streams and digests complete \\
+Fixed-index row-conditioned Q/K/V recoding & \verified{} & 12/12 endpoints positive; complete bytes and controls audited \\
+Row-composition attribution & \verified{} & Full-matrix contextual controls; crop-scale exact controls; full exact EXP-15 open \\
+Layer-0 projection-specific quality & \verified{} & V passes; Q/K/joint failures retained \\
+Layer-0 Q/K-exact plus V-lossy point & \supported{} & Build one container and reproduce rate/PPL directly \\
+Cross-layer RC-PATC allocation & \openitem{planned} & At least 5\% below all-exact; PPL $\leq1\%$ per corpus; task macro loss $\leq1.0$ point and worst loss $\leq2.0$ points \\
+Second native-ternary model & \openitem{planned} & Repeat unchanged gates on \path{microsoft/bitnet-b1.58-2B-4T} \\
+BiSCo-style same-source baseline & \openitem{conditional} & Use official or architecture-faithful implementation and charge all decoder/residual bytes \\
+Compiled/fused runtime & \openitem{planned} & Report cold load separately; steady-state throughput at least 0.95$\times$ packed baseline with net memory saving \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The highest-information next experiment is not a blind conditional-ECVQ sweep.
+It is a preregistered expansion of V candidates onto untouched layers, followed
+by interaction-aware beam allocation and one final model evaluation. Conditional
+assignment from Eq.~\ref{eq:cecvq} is a secondary ablation against fixed-index
+recoding. A second native-ternary checkpoint tests whether the row and
+projection signals generalize. Finally, a unified container and compiled/fused
+consumer determine whether physical size reduction survives deployment.
+
+The closure protocol is frozen before candidate expansion. The eight sequences
+already used above remain development-only; per corpus, 32 non-overlapping
+2,048-token blocks are reserved for selection and 64 further blocks for final
+PPL, with dataset revision, tokenizer, token offsets, and hashes recorded. The
+untouched downstream suite is ARC-Challenge, ARC-Easy, OpenBookQA, BoolQ,
+HellaSwag, PIQA, and WinoGrande under the shot/metric definitions used by the
+BitNet 2B4T report~\cite{ma2025bitnet2b4t}. Acceptance requires a unified stream
+at least 5\% smaller than all-exact, at most 1\% relative PPL increase on each
+corpus, at most 1.0 percentage-point macro-average task loss, and no individual
+task loss above 2.0 points. The second checkpoint is the released
+\path{microsoft/bitnet-b1.58-2B-4T}; its source revision and digest are frozen
+before fitting, and none of these gates may be retuned.
+
+\section{Limitations}
+
+The exact and PPL evidence comes from one checkpoint. Contextual-rate evidence
+spans four layers but model-quality evidence covers only layer-0 substitutions.
+The PPL suite is a screening protocol with eight sequences per dataset, not a
+full downstream evaluation. The contextual stream preserves a previously
+selected lossy reconstruction and therefore cannot improve quality by itself.
+Per-row shuffle establishes sufficiency of row composition for the measured
+rate effect, not irrelevance of order to every distortion or codec. The
+full-matrix statement applies to contextual PQ-index recoding; the analogous
+exact-codec attribution currently uses $64\times3200$ crops. The row-class and
+probability tables are model-specific. No current result shows a
+faster cold load, higher token throughput, lower energy, or hardware PPA.
+
+BiSCo-LLM is very recent concurrent work. Its reported Qwen3-8B results and our
+BitNet-3B results use different sources and evaluation scopes, so this draft
+does not construct a cross-paper leaderboard. Direct comparison requires the
+same native-ternary source, quality protocol, and real-byte accounting.
+
+\section{Conclusion}
+
+Ternarization does not leave one undifferentiated notion of redundancy. In the
+tested BitNet checkpoint, full-matrix contextual controls and crop-scale exact
+controls point to row-wise ternary composition, whereas acceptable lossy
+replacement is sharply projection-specific. Full-projection exact attribution
+remains open. These findings support RC-PATC's design rule:
+condition physical coding on source-only row information, route lossy modes with
+model-level evidence, and retain an exact fallback. Existing artifacts verify
+the components and a layer-0 supported mixed point. A publishable full-system
+claim still requires cross-layer allocation, a second model, a unified stream,
+and deployment measurements; until then, the strongest result is the bounded
+information attribution and codec design, not an acceleration or universal
+compression claim.
+
+\label{ReferencesStart}
+\bibliographystyle{ieeetr}
+\bibliography{ref}
+
+\end{document}

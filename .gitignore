@@ -13,6 +13,11 @@ venv/
 *.ckpt
 *.etpq
 *.blmec
+*.ctxpq
+*.rcpidx
+*.rcetpq
+*.npz
+*.tar.gz
 
 # Generated hardware and EDA outputs.
 chisel_hardwire/target/
@@ -54,6 +59,8 @@ synth_yosys/
 obj_dir/
 /work/
 paper/paper/build/
+paper/rc_patc/paper/build/
+paper/rc_patc/paper/main.pdf
 *.schvq
 *.sctrn
 *.vcd

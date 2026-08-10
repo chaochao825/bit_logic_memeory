@@ -1,0 +1,314 @@
+{
+  "adaptive": {
+    "active_k_bits": 128,
+    "canonical_active_ks": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "canonical_codebook_provenance_pass": true,
+    "canonical_index_remap": false,
+    "codebook_bits": 824,
+    "cols": 3200,
+    "context_index_bits": 11169904,
+    "context_model_bits": 32768,
+    "context_model_count": 64,
+    "decoder_exact_reconstruction": true,
+    "encode_verify_seconds": 7.544138793979073,
+    "file_sha256": "e78195122faca74f7e392bd2d616a7ab7ce88187680cfd0b08aa898ba1180cb4",
+    "file_size_verified": true,
+    "format": "context_pq_v1",
+    "header_bits": 1184,
+    "index_active_k_bits": 128,
+    "index_header_bits": 896,
+    "index_rans_bits": 11126264,
+    "index_stream_sha256": "b21a4ef06a074bb8cba25badc684c2cc26be368da6bf583e63c6156545ca7bd4",
+    "input_active_ks": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "method": "row_histogram",
+    "path": "/home/wangmeiqi/bit_logic_memory/results/attention_adaptive_full_v1/endpoints/layer20_v_proj/streams/adaptive.ctxpq",
+    "reconstruction_sha256": "36cbebd245de3dc3a4e815dc81c34ee2ee37851d49a088c2c07a8a64e03b37ce",
+    "rows": 3200,
+    "side_model_bits": 256,
+    "side_rans_bits": 9592,
+    "source_sha256": "77150158576451aaa5887fc141782cee4fff265b193d8cf416c8589d4bc5942d",
+    "stream_sha256": "e78195122faca74f7e392bd2d616a7ab7ce88187680cfd0b08aa898ba1180cb4",
+    "total_bits": 11172040,
+    "total_bpw": 1.09101953125,
+    "total_bytes": 1396505,
+    "weight_count": 10240000
+  },
+  "all_control_streams_roundtrip": true,
+  "all_real_streams_roundtrip": true,
+  "benchmark": {
+    "adaptive": {
+      "decode_repetitions": 5,
+      "decode_seconds": [
+        2.579828254005406,
+        2.586730132024968,
+        2.5790248140110634,
+        2.5839832600031514,
+        2.582760563993361
+      ],
+      "median_decode_seconds": 2.582760563993361,
+      "median_read_decode_seconds": 2.5818309930036776,
+      "p95_decode_seconds": 2.5861807576206046,
+      "p95_read_decode_seconds": 2.583586434222525,
+      "read_cache_note": "OS page cache was not flushed; this is a warm read-plus-decode measurement",
+      "read_decode_seconds": [
+        2.5803172519954387,
+        2.5818309930036776,
+        2.581161359004909,
+        2.583033079019515,
+        2.5837247730232775
+      ],
+      "reconstruction_sha256": "36cbebd245de3dc3a4e815dc81c34ee2ee37851d49a088c2c07a8a64e03b37ce"
+    },
+    "adaptive_bytes": 1396505,
+    "adaptive_decode_weights_per_second": 3964750.0208719783,
+    "extra_adaptive_decode_seconds": 0.3868664719921071,
+    "global": {
+      "decode_repetitions": 5,
+      "decode_seconds": [
+        2.192300671013072,
+        2.1958940920012537,
+        2.1975915009970777,
+        2.1941470080055296,
+        2.199011544988025
+      ],
+      "median_decode_seconds": 2.1958940920012537,
+      "median_read_decode_seconds": 2.195816088002175,
+      "p95_decode_seconds": 2.1987275361898355,
+      "p95_read_decode_seconds": 2.197196382808033,
+      "read_cache_note": "OS page cache was not flushed; this is a warm read-plus-decode measurement",
+      "read_decode_seconds": [
+        2.1961866979836486,
+        2.1974488040141296,
+        2.195816088002175,
+        2.1946086649841163,
+        2.1920233729761094
+      ],
+      "reconstruction_sha256": "36cbebd245de3dc3a4e815dc81c34ee2ee37851d49a088c2c07a8a64e03b37ce"
+    },
+    "global_bytes": 1486166,
+    "global_decode_weights_per_second": 4663248.577105855,
+    "io_break_even_bandwidth_bytes_per_second": 231762.1362696669,
+    "io_break_even_status": "adaptive wins below this I/O bandwidth",
+    "packed_ternary": {
+      "decode_seconds": [
+        1.7114006699994206,
+        1.7116868029988836,
+        1.713036330009345,
+        1.711635017010849,
+        1.713036053988617
+      ],
+      "file_sha256": "4fe9380d196450d40863040c69f4124936ecc0fe32722a7146e785d8fbbb3c00",
+      "median_decode_seconds": 1.7116868029988836,
+      "method": "packed_base3_exact_ternary",
+      "p95_decode_seconds": 1.7130362748051993,
+      "roundtrip": true,
+      "total_bpw": 1.6,
+      "total_bytes": 2048000
+    },
+    "saved_bytes": 89661,
+    "weight_count": 10240000
+  },
+  "cols": 3200,
+  "control_count": 16,
+  "dispatch": {
+    "classes": 16,
+    "method": "row_histogram"
+  },
+  "dispatch_method": "row_histogram",
+  "endpoint": "layer20_v_proj",
+  "endpoint_seconds": 342.77081125299446,
+  "evaluation_scope": "confirmation",
+  "fit": {
+    "active_ks": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "fit_seconds": 1.2132485010079108,
+    "index_sha256": "e25a934d4886fdc83bab3e35bf76451dea0299e3cb1df7c9756980757c29cfe9",
+    "reconstruction_sha256": "36cbebd245de3dc3a4e815dc81c34ee2ee37851d49a088c2c07a8a64e03b37ce",
+    "ternary_accuracy": 0.8595734375,
+    "weight_mse": 0.1404265625
+  },
+  "global": {
+    "active_k_bits": 128,
+    "canonical_active_ks": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "canonical_codebook_provenance_pass": true,
+    "canonical_index_remap": false,
+    "codebook_bits": 824,
+    "cols": 3200,
+    "context_index_bits": 11887192,
+    "context_model_bits": 2048,
+    "context_model_count": 4,
+    "decoder_exact_reconstruction": true,
+    "encode_verify_seconds": 6.677639354020357,
+    "file_sha256": "affdde6d7fa6754dcd5d33f9d764fb3c4e5d13d77957c58c6665fa2b6d2e5d40",
+    "file_size_verified": true,
+    "format": "context_pq_v1",
+    "header_bits": 1184,
+    "index_active_k_bits": 128,
+    "index_header_bits": 896,
+    "index_rans_bits": 11884120,
+    "index_stream_sha256": "329562b0cbb55fa158c7a0cb70b291ef093c95bc1595b2a2f7075bbd40b775b4",
+    "input_active_ks": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "method": "global",
+    "path": "/home/wangmeiqi/bit_logic_memory/results/attention_adaptive_full_v1/endpoints/layer20_v_proj/streams/global.ctxpq",
+    "reconstruction_sha256": "36cbebd245de3dc3a4e815dc81c34ee2ee37851d49a088c2c07a8a64e03b37ce",
+    "rows": 3200,
+    "side_model_bits": 0,
+    "side_rans_bits": 0,
+    "source_sha256": "77150158576451aaa5887fc141782cee4fff265b193d8cf416c8589d4bc5942d",
+    "stream_sha256": "affdde6d7fa6754dcd5d33f9d764fb3c4e5d13d77957c58c6665fa2b6d2e5d40",
+    "total_bits": 11889328,
+    "total_bpw": 1.1610671875,
+    "total_bytes": 1486166,
+    "weight_count": 10240000
+  },
+  "heldout": {
+    "heldout_conditional_index_bits": 5558050.460130544,
+    "heldout_conditional_total_bits": 5562897.152726551,
+    "heldout_global_index_bits": 5939627.578912172,
+    "heldout_net_gain_bits": 376730.4261856206,
+    "heldout_net_gain_bpw": 0.07358016136437902,
+    "heldout_side_bits": 4846.692596006536,
+    "heldout_weight_count": 5120000.0
+  },
+  "layer": 20,
+  "partition": {
+    "aggregate_ternary_counts": [
+      [
+        277342,
+        212070,
+        278588
+      ],
+      [
+        359095,
+        445855,
+        359850
+      ],
+      [
+        399118,
+        437516,
+        398566
+      ],
+      [
+        91771,
+        152174,
+        92055
+      ],
+      [
+        290073,
+        271028,
+        290099
+      ],
+      [
+        19557,
+        47325,
+        19518
+      ],
+      [
+        3691,
+        152646,
+        3663
+      ],
+      [
+        5538,
+        24144,
+        5518
+      ],
+      [
+        5108,
+        28151,
+        5141
+      ],
+      [
+        9561,
+        83370,
+        9469
+      ],
+      [
+        5512,
+        91500,
+        5388
+      ],
+      [
+        482,
+        120619,
+        499
+      ],
+      [
+        8178,
+        28167,
+        8455
+      ],
+      [
+        27197,
+        3419,
+        26984
+      ],
+      [
+        5553,
+        1679,
+        5568
+      ],
+      [
+        1593,
+        19,
+        1588
+      ]
+    ],
+    "classes": 16
+  },
+  "physical_gain_bits": 717288,
+  "physical_gain_bpw": 0.07004765625,
+  "projection": "v_proj",
+  "representation_path": "/home/wangmeiqi/bit_logic_memory/results/attention_adaptive_full_v1/endpoints/layer20_v_proj/representation.npz",
+  "representation_sha256": "57372ae8e291db51a24fccaea9eb936e54668122e657931d2d7d1f2db1428b7a",
+  "rows": 3200,
+  "source": {
+    "checkpoint_dtype": "torch.float32",
+    "checkpoint_index": "/home/wangmeiqi/zhuoziying/BitBitforward/bitnet_b1_58-3B/model.safetensors.index.json",
+    "checkpoint_index_sha256": "8e06b9bbf3ac713efbaee6efad3cb4f72c27ea2c5a1c5727b91779ea2f8bd8ae",
+    "checkpoint_shape": [
+      3200,
+      3200
+    ],
+    "count_neg": 3015200,
+    "count_pos": 3019087,
+    "count_zero": 4205713,
+    "fallback_used": false,
+    "shard_mtime_ns": 1775656782284435688,
+    "shard_name": "model-00003-of-00003.safetensors",
+    "shard_size_bytes": 3305993000,
+    "tensor_name": "model.layers.20.self_attn.v_proj.weight",
+    "ternary_rule": "clip(round(W / mean(abs(W))), -1, 1)",
+    "ternary_scale": 0.03277652981961146,
+    "ternary_sha256": "77150158576451aaa5887fc141782cee4fff265b193d8cf416c8589d4bc5942d",
+    "ternary_shape": [
+      3200,
+      3200
+    ]
+  },
+  "weight_count": 10240000
+}

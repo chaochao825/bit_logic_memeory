@@ -68,8 +68,21 @@ class EntropyTaskPqTests(unittest.TestCase):
             representation, weights
         )
         decoded, metadata = codec.decode_entropy_pq_stream(stream)
+        decoded_representation, representation_metadata = (
+            codec.decode_entropy_pq_representation(stream)
+        )
         np.testing.assert_array_equal(decoded, reconstructed)
+        np.testing.assert_array_equal(decoded_representation.indices, canonical.indices)
+        for decoded_book, canonical_book in zip(
+            decoded_representation.codebooks, canonical.codebooks
+        ):
+            np.testing.assert_array_equal(decoded_book, canonical_book)
+        np.testing.assert_array_equal(
+            vq_attribution.reconstruct_representation(decoded_representation),
+            vq_attribution.reconstruct_representation(canonical),
+        )
         self.assertTrue(metadata["digest_verified"])
+        self.assertEqual(representation_metadata, metadata)
         self.assertEqual(int(accounting["total_bits"]), len(stream) * 8)
         self.assertEqual(int(accounting["rows"]), weights.shape[0])
         self.assertEqual(int(accounting["cols"]), weights.shape[1])

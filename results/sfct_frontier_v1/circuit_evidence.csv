@@ -1,0 +1,7 @@
+scope,tile_m,method,case_count,mean_total_cell_area,mean_leaf_cell_count,mean_critical_path_ns,mean_total_power_mw,mean_area_reduction_pct_vs_direct,positive_rate_area_reduction_pct_vs_direct,mean_delay_reduction_pct_vs_direct,positive_rate_delay_reduction_pct_vs_direct,mean_power_reduction_pct_vs_direct,power_is_signoff,placed_and_routed
+prelayout_dc_real_weight_crops,8,copyneg,6,6825.336072166666,5422.0,1.6837886666666666,2.1405,0.8703922547792452,0.3333333333333333,4.200833023806448,0.6666666666666666,-0.06045736199003134,False,False
+prelayout_dc_real_weight_crops,8,direct,6,6888.819069833334,5706.5,1.7618646666666666,2.1398333333333333,0.0,0.0,0.0,0.0,0.0,False,False
+prelayout_dc_real_weight_crops,8,signed_cse,6,7274.9880735,6052.166666666667,1.5457536666666665,2.3865,-5.560859835985802,0.0,11.974105691113829,0.8333333333333334,-11.454669983163305,False,False
+prelayout_dc_real_weight_crops,16,copyneg,12,6692.448067083334,5575.666666666667,1.6763664166666665,2.08,-0.03681715646224326,0.0,-0.11303676375959786,0.0,-0.02099076406381073,False,False
+prelayout_dc_real_weight_crops,16,direct,12,6691.104067083333,5571.833333333333,1.6750489166666667,2.07975,0.0,0.0,0.0,0.0,0.0,False,False
+prelayout_dc_real_weight_crops,16,signed_cse,12,6955.9665706666665,5773.5,1.4848697499999999,2.3245,-3.599407157287365,0.08333333333333333,9.82831688161897,0.8333333333333334,-11.362038115472165,False,False

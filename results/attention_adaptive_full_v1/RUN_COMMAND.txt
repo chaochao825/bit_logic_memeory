@@ -1,0 +1,1 @@
+/home/wangmeiqi/zhuoziying/env/bitnet/bin/python scripts/run_attention_adaptive_full.py --protocol configs/attention_adaptive_full_v1.json --output-dir results/attention_adaptive_full_v1 --endpoint layer0_q_proj

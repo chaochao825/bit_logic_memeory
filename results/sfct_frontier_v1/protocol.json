@@ -1,0 +1,41 @@
+{
+  "claim_limits": [
+    "generic circuit threshold is not an instance lower bound",
+    "hardwire runtime bpw is not applicable rather than zero",
+    "DC crop evidence is pre-layout and vectorless power is not signoff",
+    "ETPQ quality status comes only from the frozen recorded PPL gate"
+  ],
+  "evidence_tier": "retrospective deterministic audit",
+  "experiment_id": "EXP-000",
+  "inputs": [
+    {
+      "path": "results/mainline_full_projection_v1/remote_snapshot_v3/results/full_weight_manifest.csv",
+      "sha256": "803365aada949d69180387a91e1ab5649dbea5c5084f79e6587b86eddd8d3d46"
+    },
+    {
+      "path": "results/mainline_full_projection_v1/remote_snapshot_v3/lossless/full_qkv/lossless_codec_results.csv",
+      "sha256": "8fd23bf88b1723f2ed3a636da122109dbf5df974968ce6a08bc518a83b8ffa61"
+    },
+    {
+      "path": "results/mainline_full_projection_v1/remote_snapshot_v3/results/etpq_full_projection_ppl.csv",
+      "sha256": "16ab0c458b49f4f3b89f72fc79ad3b9a0afc3511bb6b33d5644be9b7d407fa50"
+    },
+    {
+      "path": "results/synthesis_summary.csv",
+      "sha256": "c659cd06b603b9f0778d4beb53380cca04fa11705f9f041fee2d091fa7c395ba"
+    },
+    {
+      "path": "results/mainline_full_projection_v1/remote_snapshot_v3/etpq/q_proj/candidate_results.csv",
+      "sha256": "39b068237b22639d3c819ac30a915c10e8e12d2f41939a8e17159641b4664bae"
+    },
+    {
+      "path": "results/mainline_full_projection_v1/remote_snapshot_v3/etpq/k_proj/candidate_results.csv",
+      "sha256": "c8aa09cd995808817d33e54fae1edbe657ea90cf360ad202f2cfc56bcf08ac9f"
+    },
+    {
+      "path": "results/mainline_full_projection_v1/remote_snapshot_v3/etpq/v_proj/candidate_results.csv",
+      "sha256": "36a7fa63fb010de5ca7de63c82f1184312101f2192505cb924dd5cdc771ccf44"
+    }
+  ],
+  "status": "PASS"
+}

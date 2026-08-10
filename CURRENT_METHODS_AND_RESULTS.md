@@ -1,9 +1,13 @@
 # Current Methods and Results
 
 This document is the consolidated status of the checked-in experiments as of
-2026-07-31. It separates functional validation, structural opportunity,
+2026-08-10. It separates functional validation, structural opportunity,
 model-quality evidence, and synthesis evidence so that a PASS in one category
 is not promoted into a broader hardware claim.
+
+For the complete history, including failed reviews, invalid audits,
+fail-closed retries, superseded runs, abandoned directions, and unexecuted
+protocols, see [Research History, Attempts, and Results](RESEARCH_HISTORY_LEDGER.md).
 
 ## Project Mainline
 
@@ -43,6 +47,11 @@ questions. The current decisions are:
 - direct exact storage is Positive under the measured row-aware model; the
   Python row-cluster decoder is bit-exact but too slow to establish deployment
   throughput, so compiled CPU/GPU or hardware decoding remains open;
+- fixed row-conditioned recoding of frozen PQ indices is a real coding gain,
+  but the later multi-layer and full attention-adaptive gates show that the
+  gain is primarily explained by row composition and is projection-specific;
+  the frozen prerequisite for conditional ECVQ failed, so that experiment was
+  not run;
 - entropy-constrained task-PQ produces useful sub-lossless-rate layer-output
   trade-offs; full-projection screening passes the frozen PPL gate for V-only
   and fails it for Q-only, K-only, and joint QKV, so the route is Mixed and
@@ -61,6 +70,11 @@ questions. The current decisions are:
   residuals, requiring rank 64-96 and an estimated 2.16-3.24 bit/weight;
 - exact route incidence is common in short Q/K/V windows, but positive source
   proxies and mapped wins are rare and localized;
+- the static block-diagonal Source-Function allocator has a valid adverse
+  transfer result: cross-model ranking and allocation are strong, but the
+  frozen within-model aggregate support rule fails. The accepted mainline is
+  therefore Information-to-Topology with Conditional Functional
+  Rate-Distortion as a bounded hypothesis, not a patched allocator;
 - no post-layout area, timing, or activity-based power result is claimed.
 
 ## Method Map
@@ -76,6 +90,10 @@ questions. The current decisions are:
 | Strict synthesis-calibrated hybrid V4 | Task-aware VQ, sparse/low-rank correction, exact route, direct fallback | Complete codec stream or fixed RTL topology | Hybrid | Sequence-disjoint calibration/selection/test NMSE, complete byte streams, Chisel/Icarus/Yosys/DC | Functional PASS; source compression Negative; sparse task-quality Positive; exact hardware Local/Mixed |
 | Direct lossless entropy V3 | Row type class or clustered row probability model | Complete entropy-coded ternary stream | Yes | `702/702` crop round trips plus full `3200x3200` Q/K/V streams and Python decode benchmark | Row-aware exact storage Positive; compiled deployment throughput unresolved |
 | Entropy-constrained task-PQ V2 | Ternary product codebooks, rANS indices, sparse correction | Complete lossy codec stream | No | `405/405` crop replay plus full-projection Q/K/V fits and model PPL screening | Mixed / projection-specific; continue V only |
+| Row-conditioned fixed-index prior | Frozen PQ indices with `p(index | row_class)` | Complete conditional rANS stream plus transmitted classes/models | Same reconstruction as ETPQ | Full layer-0 Q/K/V integrated streams and label-permutation controls | Coding Positive; novelty and attribution bounded |
+| Multi-layer context prior sweep | Six frozen priors over the same PQ representation | Complete CTXPQ streams | Same reconstruction as ETPQ | 24 crops, 144 decoded streams, synchronized maxT control | Broad gate Negative; attention/FFN split is a hypothesis |
+| Attention-adaptive full prior | Row prior for Q/K/V, global fallback elsewhere | Complete CTXPQ streams | Same reconstruction as ETPQ | 28 full matrices and 144 controls | Coding Positive; trained-structure attribution gate Negative |
+| Source-Function allocation V1 | Complete PQ/exact candidates allocated by source and calibration sensitivity | Per-endpoint PQ or exact stream | Hybrid | 48 endpoints, leave-one-layer-out and unseen-model transfer | Frozen transfer Negative; rank signal remains strong |
 | Streaming hybrid state V0 | Predictor plus raw/residual PQ and controller | Bounded causal hidden state | Approximate | Frozen-feature component study | Separate side study; Mixed/Negative |
 
 The streaming state experiment is not evidence for BitNet weight hardwiring and
@@ -93,6 +111,10 @@ is never combined with the weight results to strengthen a claim.
 | Strict synthesis-calibrated V4 | current branch | `bitnet_b1_58-3B` | Six deterministic 256-row layer-0 crops with 256/128/128 samples from disjoint 4/2/2 C4 sequences; selected 16x128 RTL crops | No full-model quality or layer-wide PPA claim |
 | Direct lossless entropy V3 | current branch | `bitnet_b1_58-3B` | Layer-0 Q/K/V `64x3200` crops plus 36 null controls, then full `3200x3200` real Q/K/V | Full-scale attribution controls remain crop-only; Python decode timing is not optimized deployment throughput |
 | Entropy-task-PQ V2 | current branch | `bitnet_b1_58-3B` | Layer-0 Q/K/V crop frontier, then full `3200x3200` fits and frozen PPL screening | Layer-0 screening on two small fixed corpora is not broad downstream validation |
+| Row-conditioned index prior | current branch | `bitnet_b1_58-3B` | Layer-0 full Q/K/V and complete integrated streams | One model/layer; label controls do not establish a novel conditional-coding principle |
+| Multi-layer context prior | current branch | `bitnet_b1_58-3B` | Layers 0/10 development and 20/25 confirmation, six projections on 256-row crops | Broad gate failed; no full matrices or conditional ECVQ followed |
+| Attention-adaptive full prior | current branch | `bitnet_b1_58-3B` | Four layers, seven full projection types, Q/K/V adaptive dispatch | Per-row shuffle retains almost all gain; Python decoder is slower |
+| Source-Function transfer V1 | current branch | `bitnet_b1_58-3B` and `bitnet_b1_58-large` | 48 source-closed 128-row endpoints and five aggregate budgets | Calibration-enabled crop transfer, not full-model PPL or hardware PPA |
 | Streaming state V0 | `13fd9c1` | Frozen CLIP hidden states | 30 clips, layers 15/22 | No Video-LLM task, measured latency, or RTL evidence |
 
 The models, datasets, rate units, and hardware boundaries differ across these
@@ -508,6 +530,99 @@ dataset/token-sequence identities. It reproduced every PPL and relative-delta
 value from the initial run exactly; this strengthens provenance without
 changing the Mixed quality verdict.
 
+## 12. Row-Conditioned Fixed-Index Recoding
+
+The first conditional-index experiment keeps the trained task-PQ codebooks,
+indices, sparse corrections, and reconstructed weights frozen. It replaces the
+global component-index model with `p(index | row_class)`, where each row class
+is determined only from its `-1/0/+1` histogram. Class IDs, conditional count
+models, rANS states, framing, padding, and integrity fields are all transmitted.
+
+On full layer-0 Q/K/V, the complete aggregate ETPQ stream changes from
+`1.07215078125` to `0.95034609375 bpw`, a saving of `0.1218046875 bpw` or
+11.36%. K=16 is the executable optimum for every projection after class/model
+overhead. All integrated streams decode to the same canonical representation,
+so distortion and model quality do not change.
+
+The result is **Positive with bounded novelty**. Conditional VQ/PQ entropy
+coding is established prior art. The supported contribution is the native
+BitNet row-composition context, complete executable accounting, held-out row
+fit, and class-size-preserving controls. Sixteen permutations resolve only
+`1/17 = 0.0588235`, so the run does not claim conventional `p < 0.05`.
+
+## 13. Multi-Layer Context-Prior Gate
+
+A follow-up compares six priors on the same frozen PQ representations over 24
+deterministic 256-row crops from layers 0, 10, 20, and 25. The authoritative
+replay uses one synchronized row permutation across all maxT candidates and
+records the post-review amendment in its protocol.
+
+The global complete rate is `1.160714 bpw`; the learned hyperprior reaches
+`1.141997 bpw`, a `0.018717 bpw` physical gain. The held-out net gain is
+`0.044572 bpw`, but only 6/12 confirmation endpoints are positive. Attention
+Q/K/V aggregate gain is positive while O/Up/Down is negative. Therefore the
+frozen broad crop gate is **FAIL**, even though the family-wise permutation
+value is `0.001`. Full matrices and conditional ECVQ were correctly not run.
+
+The initial `context_prior_multilayer_v1_crop` and intermediate
+`crop_syncmaxt` directories are retained as superseded review history. Only
+`crop_syncmaxt_final` is authoritative.
+
+## 14. Full Attention-Adaptive Gate
+
+The narrower full-matrix experiment dispatches Q/K/V to the row-histogram
+prior and keeps O/Gate/Up/Down on the global stream. Across confirmation Q/K/V,
+the rate falls from `1.109692` to `0.996464 bpw`, saving `0.113228 bpw` or
+10.20%. Across all seven projection types, explicit fallback yields a smaller
+but positive `0.028073 bpw` gain.
+
+The frozen trained-structure attribution gate nevertheless fails. Real
+confirmation exceeds the matched-marginal control by `0.116999 bpw`, but it
+exceeds the per-row-shuffle q95 by only `0.004256 bpw`, below the required
+`0.03 bpw`. Row composition is sufficient to retain nearly all measured coding
+gain under this transform. This does not prove that order is irrelevant to
+distortion, other codecs, or task behavior.
+
+All 28 full endpoints and 144 controls round-trip. The post-gate sequential
+Python benchmark is also Negative as an engineering result: all 12 adaptive
+endpoints are slower, with summed medians `26.789293 s` global versus
+`31.195902 s` adaptive and an I/O break-even of only `0.347183 MB/s`. No
+loading or inference acceleration is claimed.
+
+## 15. Source-Function Transfer and Mainline Decision
+
+The Source-Function experiment asks whether a fixed, calibration-only,
+block-diagonal distortion model can allocate one common set of executable PQ
+and exact candidates across unseen layers and a second BitNet model. It uses 48
+source-closed endpoints, five aggregate budgets, disjoint calibration,
+selection, and heldout sequences, and a selection manifest hashed before
+heldout values are loaded.
+
+The frozen result is **NEGATIVE_TRANSFER**. Combined Source-Function allocation
+wins all four common-feasible cross-model targets by `26.74%-51.90%` and has
+cross-model Spearman `0.9111`. It also wins every budget on 3B layers 10, 20,
+and 25 against projection sensitivity. Layer 0 loses four of five budgets, and
+only 1/4 common-feasible within-model aggregate targets is a material win,
+below the required three. The correct conclusion is that source/function
+features carry useful rank information but a universal static local allocator
+is refuted under the frozen rule.
+
+Engineering failures remain part of the record. PQ fits that hit max-iteration
+ceilings 30 and 80 were retried only for failed jobs at 200 without changing
+the grid, seeds, or convergence rule. A later allocator preflight stopped
+before selection because the verifier omitted the collector's `1e-8` Fisher
+floor; the verifier was corrected before heldout exposure and the final result
+did not change.
+
+The accepted direction is now **Information-to-Topology**, with Conditional
+Functional Rate-Distortion as a bounded scientific hypothesis. RC-PATC is a
+prototype, not the core novelty. The current unexecuted hardware gate is
+`EXP-001`: 36 source-matched Direct/COPYNEG/Signed-CSE Design Compiler points
+on untouched 3B Q/K/V tiles. It remains planned, not completed.
+
+The version-by-version record, including invalid and abandoned work, is in
+[Research History, Attempts, and Results](RESEARCH_HISTORY_LEDGER.md).
+
 ## Validation and Evidence Boundaries
 
 | Evidence | What it supports | What it does not support |
@@ -534,7 +649,10 @@ measured finite quantities.
 
 ## Reproduction and Evidence Map
 
+- Complete method and failure history: [RESEARCH_HISTORY_LEDGER.md](RESEARCH_HISTORY_LEDGER.md)
+- GitHub artifact boundary: [docs/GITHUB_EVIDENCE_MANIFEST.md](docs/GITHUB_EVIDENCE_MANIFEST.md)
 - Project research mainline: [docs/RESEARCH_MAINLINE.md](docs/RESEARCH_MAINLINE.md)
+- Accepted Information-to-Topology mainline: [docs/INFORMATION_TO_TOPOLOGY_MAINLINE.md](docs/INFORMATION_TO_TOPOLOGY_MAINLINE.md)
 - Research-mainline independent rereview: [reviews/research_mainline_rereview.md](reviews/research_mainline_rereview.md)
 - Exact hardwire and Signed CSE method: [docs/METHOD.md](docs/METHOD.md)
 - Reuse definitions and null models: [docs/THEORY.md](docs/THEORY.md)
@@ -560,6 +678,12 @@ measured finite quantities.
 - Full-projection preregistered protocol: [docs/ENTROPY_TASK_PQ_FULL_MODEL_PROTOCOL.md](docs/ENTROPY_TASK_PQ_FULL_MODEL_PROTOCOL.md)
 - Full-projection mainline report: [results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md](results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md)
 - Full-projection independent rereview: [reviews/mainline_full_projection_rereview.md](reviews/mainline_full_projection_rereview.md)
+- Row-conditioned index-prior validation: [docs/ROW_CONDITIONED_INDEX_PRIOR_VALIDATION.md](docs/ROW_CONDITIONED_INDEX_PRIOR_VALIDATION.md)
+- Multi-layer context-prior closure: [docs/CONTEXT_PRIOR_MULTILAYER_RESULT.md](docs/CONTEXT_PRIOR_MULTILAYER_RESULT.md)
+- Attention-adaptive full result: [results/attention_adaptive_full_v1/ATTENTION_ADAPTIVE_FULL_RESULT.md](results/attention_adaptive_full_v1/ATTENTION_ADAPTIVE_FULL_RESULT.md)
+- Source-Function transfer report: [results/source_function_transfer_v1/allocation/SOURCE_FUNCTION_TRANSFER_REPORT.md](results/source_function_transfer_v1/allocation/SOURCE_FUNCTION_TRANSFER_REPORT.md)
+- Source-Function mainline decision: [docs/SOURCE_FUNCTION_MAINLINE_DECISION.md](docs/SOURCE_FUNCTION_MAINLINE_DECISION.md)
+- Research-control status and registry: [.research-control/STATUS.md](.research-control/STATUS.md), [.research-control/experiments/registry.csv](.research-control/experiments/registry.csv)
 - Synthesis-calibrated paper: [paper/paper/main.pdf](paper/paper/main.pdf)
 - V3 evidence manifest: [paper/paper/results/verified_results_manifest.csv](paper/paper/results/verified_results_manifest.csv)
 - Streaming side study: [docs/STREAMING_HYBRID_STATE_V0_ANALYSIS.md](docs/STREAMING_HYBRID_STATE_V0_ANALYSIS.md)

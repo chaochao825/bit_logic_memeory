@@ -1,0 +1,15 @@
+evidence_id,type,title,location,status,used_for
+E1,local_report,BitNet Research Mainline,../../../docs/RESEARCH_MAINLINE.md,verified,C1;C2;C5;C9
+E2,local_report,Mainline Full Projection Report,../../../results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md,verified,C2;C5;C6
+E3,local_artifact,Attention Adaptive Endpoint Results,../../../results/attention_adaptive_full_v1/endpoint_results.csv,verified,C3
+E4,local_artifact,Attention Adaptive Controls,../../../results/attention_adaptive_full_v1/control_aggregates.csv,verified,C4
+E5,local_review,Attention Adaptive Review,../../../reviews/attention_adaptive_full_review.md,verified,C3;C4
+E6,primary_paper,BiSCo-LLM,https://arxiv.org/abs/2607.08643,verified_literature,positioning
+E7,primary_paper,Binary Spherical Quantization,https://arxiv.org/abs/2406.07548,verified_literature,positioning
+E8,primary_paper,DeepCABAC,https://arxiv.org/abs/1905.08318,verified_literature,novelty_boundary
+E9,primary_paper,Conditional ECVQ,https://doi.org/10.1109/18.391238,verified_literature,novelty_boundary
+E10,primary_paper,AQLM,https://arxiv.org/abs/2401.06118,verified_literature,lossy_baseline
+E11,primary_paper,GPTVQ,https://arxiv.org/abs/2402.15319,verified_literature,lossy_baseline
+E12,primary_paper,VPTQ,https://arxiv.org/abs/2409.17066,verified_literature,lossy_baseline
+E13,primary_paper,Approaching Shannon Bound with Lossless LLM Weight Compression,https://arxiv.org/abs/2606.15789,verified_literature,exact_system_baseline
+E14,primary_paper,Shannonic,https://proceedings.mlsys.org/paper_files/paper/2026/hash/96f39c8de84678cb2a908cd52bfd7819-Abstract-Conference.html,verified_literature,exact_system_baseline

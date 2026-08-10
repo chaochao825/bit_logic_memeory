@@ -1,0 +1,85 @@
+primary_claim:
+  id: C1
+  statement: >-
+    Full-matrix contextual controls and crop-scale exact controls on native
+    ternary BitNet weights point to row-wise ternary-composition heterogeneity,
+    while tolerable lossy rate-distortion is projection-specific; a row-conditioned,
+    projection-adaptive codec with exact fallback is therefore better supported
+    than a uniform shared decoder or a uniform lossy policy.
+  novelty_type: empirical-characterization-and-codec-design
+  status: verified_with_bounded_scope
+  scope: >-
+    One BitNet b1.58-3B checkpoint; full layer-0 Q/K/V exact rates and PPL evidence;
+    64x3200 crop-scale exact attribution controls;
+    fixed-index contextual-rate evidence on 28 matrices from layers 0, 10, 20,
+    and 25; no full-model cross-layer replacement.
+
+secondary_claims:
+  - id: C2
+    statement: >-
+      Complete exact row-aware streams recover layer-0 Q/K/V at an aggregate
+      1.263964 bpw (enumerative) or 1.280073 bpw (16-table row-cluster rANS).
+    status: verified
+  - id: C3
+    statement: >-
+      Replacing a global PQ-index model with p(index | row-composition class)
+      saves 0.099603 bpw across four-layer Q/K/V endpoints without changing
+      indices, codebooks, reconstruction, or distortion.
+    status: verified
+  - id: C4
+    statement: >-
+      Per-row shuffle retains almost all of C3, so current evidence attributes
+      the gain to row-composition heterogeneity rather than within-row order.
+    status: verified
+  - id: C5
+    statement: >-
+      Full-projection layer-0 task-aware PQ is model-sensitive: V-only passes
+      the frozen 1% single-projection PPL gate while Q-only and K-only fail;
+      joint QKV fails its frozen 3% gate.
+    status: verified
+  - id: C6
+    statement: >-
+      Exact Q/K row-cluster streams plus the passing V lossy stream imply a
+      layer-0 QKV rate of 1.218991 bpw (exactly 1.218990625) with the measured
+      V-only PPL deltas.
+    status: supported_inference
+  - id: C7
+    statement: >-
+      Full RC-PATC mode allocation improves the complete-rate/model-quality
+      frontier over uniform exact, uniform PQ, and global-prior baselines across
+      layers and models.
+    status: planned
+  - id: C8
+    statement: >-
+      A compiled or fused backend converts checkpoint-byte savings into a
+      deployment benefit without regressing steady-state inference.
+    status: planned
+
+non_claims:
+  - Conditional entropy coding or conditional ECVQ is not new.
+  - The row-composition class is not claimed to capture within-row grammar.
+  - Fixed-index entropy recoding does not improve model quality by itself.
+  - The current Python rANS implementation does not accelerate loading or inference.
+  - BiSCo-LLM and RC-PATC numbers are not directly comparable across different source models.
+  - Hardwired logic results are background evidence, not a rate or PPA result for RC-PATC.
+
+strongest_reviewer_objections:
+  - objection: The method is established conditional entropy coding plus mixed precision.
+    response: >-
+      Scope novelty to the native-ternary conditioning signal, null-controlled
+      attribution, complete physical streams, and fail-closed projection/layer
+      policy; include global, row-shuffle, matched-marginal, and unconditional
+      ECVQ ablations.
+  - objection: The gain is only an artifact of row labels fitted on the same matrix.
+    response: >-
+      Use held-out rows, charge every label/table/state byte, preserve class-size
+      nulls, and expand to untouched layers and a second native-ternary model.
+  - objection: Layer-0 V-only PPL cannot establish a full-model codec.
+    response: >-
+      Keep C7 planned until multi-layer beam allocation passes preregistered
+      PPL and downstream gates; exact fallback is the default for every unpassed unit.
+  - objection: Storage reduction has no systems value if decoding is slow.
+    response: >-
+      Report offline size, cold-load latency, resident representation, and
+      steady-state tokens/s separately; do not claim acceleration before a
+      compiled/fused backend passes.

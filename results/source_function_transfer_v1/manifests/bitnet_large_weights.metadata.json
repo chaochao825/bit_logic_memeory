@@ -1,0 +1,32 @@
+{
+  "argv": [
+    "scripts/extract_ternary_blocks.py",
+    "--model-roots",
+    "external://models/bitnet_b1_58-large",
+    "--layer-indices",
+    "0",
+    "8",
+    "16",
+    "23",
+    "--projections",
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "up_proj",
+    "down_proj",
+    "--row-limit",
+    "256",
+    "--seed",
+    "2026080901",
+    "--output-dir",
+    "results/source_function_transfer_v1/weights/bitnet_large",
+    "--manifest",
+    "results/source_function_transfer_v1/manifests/bitnet_large_weights.csv"
+  ],
+  "tensor_count": 24,
+  "failures": [],
+  "fallback_used": false,
+  "seed": 2026080901,
+  "row_limit": 256
+}

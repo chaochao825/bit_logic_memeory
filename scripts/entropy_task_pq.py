@@ -398,9 +398,13 @@ def encode_entropy_pq_stream(
     return stream, reconstructed, accounting, canonical
 
 
-def decode_entropy_pq_stream(
+def _decode_entropy_pq_stream_details(
     stream: bytes,
-) -> tuple[np.ndarray, dict[str, float | int | str | bool]]:
+) -> tuple[
+    np.ndarray,
+    dict[str, float | int | str | bool],
+    vq_attribution.QuantizedRepresentation,
+]:
     if len(stream) < HEADER.size:
         raise ValueError("truncated entropy-PQ stream")
     unpacked = HEADER.unpack_from(stream)
@@ -537,7 +541,7 @@ def decode_entropy_pq_stream(
     )
     if accounted != total_bits:
         raise ValueError("entropy-PQ decoded physical accounting mismatch")
-    return reconstructed, {
+    metadata: dict[str, float | int | str | bool] = {
         "format": "entropy_task_pq_v1",
         "rows": int(rows),
         "cols": int(cols),
@@ -567,6 +571,26 @@ def decode_entropy_pq_stream(
         "decoder_exact_reconstruction": True,
         "digest_verified": True,
     }
+    return reconstructed, metadata, representation
+
+
+def decode_entropy_pq_stream(
+    stream: bytes,
+) -> tuple[np.ndarray, dict[str, float | int | str | bool]]:
+    reconstructed, metadata, _ = _decode_entropy_pq_stream_details(stream)
+    return reconstructed, metadata
+
+
+def decode_entropy_pq_representation(
+    stream: bytes,
+) -> tuple[
+    vq_attribution.QuantizedRepresentation,
+    dict[str, float | int | str | bool],
+]:
+    """Return the checksum-verified codebooks and indices stored in an ETPQ stream."""
+
+    _, metadata, representation = _decode_entropy_pq_stream_details(stream)
+    return representation, metadata
 
 
 def _log2_binomial(total: int, selected: int) -> float:

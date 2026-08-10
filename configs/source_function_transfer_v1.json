@@ -1,0 +1,87 @@
+{
+  "protocol_version": 3,
+  "status": "frozen_exploratory_decision_support",
+  "seed": 2026080901,
+  "models": {
+    "bitnet_3b": {
+      "checkpoint": "external://models/bitnet_b1_58-3B",
+      "layers": [0, 10, 20, 25],
+      "role": "within_model_leave_one_layer_out_and_source_model"
+    },
+    "bitnet_large": {
+      "checkpoint": "external://models/bitnet_b1_58-large",
+      "layers": [0, 8, 16, 23],
+      "role": "unseen_model_test_only"
+    }
+  },
+  "projections": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "up_proj",
+    "down_proj"
+  ],
+  "row_crop": {
+    "rows": 128,
+    "selection": "leading_rows_of_seeded_256_row_artifact"
+  },
+  "task_signals": {
+    "dataset": "frozen_cached_c4_validation",
+    "sequence_count": 8,
+    "sequence_length": 256,
+    "calibration_activation_samples": 256,
+    "selection_activation_samples": 128,
+    "heldout_activation_samples": 128,
+    "quantized_inputs": true
+  },
+  "candidate_grid": {
+    "vector_dim": 16,
+    "subvector_dim": 4,
+    "codebook_sizes": [4, 8, 16, 32, 64],
+    "entropy_lambda_ratios": [0.0, 0.1, 0.3],
+    "correction_counts": [0],
+    "exact_fallback": "best_same_source_lossless_stream",
+    "restarts": 2,
+    "max_iterations": 200,
+    "max_train_blocks": 50000
+  },
+  "engineering_retries": [
+    {
+      "scientific_grid_changed": false,
+      "failed_attempt_max_iterations": 30,
+      "retry_max_iterations": 80,
+      "reason": "Several product-codebook fits reached the iteration cap before every component satisfied the frozen convergence criterion.",
+      "failed_attempt_archive": "results/source_function_transfer_v1/failed_attempts/max_iterations_30"
+    },
+    {
+      "scientific_grid_changed": false,
+      "failed_attempt_max_iterations": 80,
+      "retry_max_iterations": 200,
+      "reason": "Two or more 3B layer jobs still had at least one component without an exact assignment-and-codebook fixed point at 80 iterations.",
+      "failed_attempt_archive": "results/source_function_transfer_v1/failed_attempts/max_iterations_80"
+    }
+  ],
+  "aggregate_rate_targets_bpw": [0.5, 0.75, 1.0, 1.2, 1.4],
+  "allocators": [
+    "uniform_pq",
+    "global_entropy_pq",
+    "row_source_only",
+    "projection_sensitivity_only",
+    "combined_source_function"
+  ],
+  "selection_rule": "Allocators may use source weights, calibration task signals, candidate rates, and training-model option statistics. They may not use heldout activations or heldout quality.",
+  "primary_endpoint": "sum heldout raw-Fisher-weighted output error over test endpoints",
+  "oracle": "selection-split raw-Fisher allocation; diagnostic only",
+  "support_rule": {
+    "cross_model_min_relative_gain": 0.05,
+    "cross_model_min_winning_targets": 3,
+    "within_model_min_winning_targets": 3,
+    "required_identity_and_roundtrip_pass": true
+  },
+  "claim_limits": [
+    "No full-model quality claim before PPL evaluation of frozen selected allocations.",
+    "No chip-area claim from bits/weight or Fisher error.",
+    "No automatic protected-mainline change from this experiment."
+  ]
+}

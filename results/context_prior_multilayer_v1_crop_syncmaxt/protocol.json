@@ -1,0 +1,112 @@
+{
+  "protocol_version": 1,
+  "protocol_status": "locally_pre_specified_before_multilayer_context_outputs",
+  "frozen_at": "2026-08-02",
+  "decision_question": "Do contextual probability models reduce the complete executable rate of a fixed ternary PQ representation across attention, o_proj, and FFN projections in multiple BitNet layers strongly enough to justify conditional-rate PQ optimization?",
+  "representation_contract": {
+    "source": "1bitLLM/bitnet_b1_58-3B",
+    "ternary_rule": "clip(round(W / mean(abs(W))), -1, 1)",
+    "vector_dim": 16,
+    "subvector_dim": 4,
+    "requested_k": 32,
+    "distortion": "mse",
+    "entropy_lambda": 0.0,
+    "seed": 2026080201,
+    "max_iterations": 30,
+    "max_train_blocks": 50000,
+    "chunk_size": 4096,
+    "fixed_codebooks_across_contexts": true,
+    "fixed_indices_across_contexts": true,
+    "fixed_reconstruction_across_contexts": true
+  },
+  "context_candidates": {
+    "global": {},
+    "row_histogram": {"classes": 16},
+    "component_ar1": {"order": 1, "context": "previous PQ component in the same block"},
+    "local_group_ar1": {"order": 1, "context": "previous column group for the same PQ component"},
+    "decision_tree": {
+      "features": "normalized per-row counts of {-1,0,+1}",
+      "max_leaves": 16,
+      "min_leaf_rows": 8,
+      "max_thresholds_per_feature": 32
+    },
+    "learned_hyperprior": {
+      "kind": "discrete row hyperlatent",
+      "features": "per-row per-component PQ-index histograms",
+      "classes": 16,
+      "fit": "deterministic k-means",
+      "seed": 2026080203,
+      "max_iterations": 50
+    }
+  },
+  "rate_contract": {
+    "format": "executable CTXPQ v1",
+    "frequency_precision_bits": 12,
+    "frequency_storage_bits": 16,
+    "charge_complete_file_size": true,
+    "charge_side_latent_model": true,
+    "charge_side_latent_stream": true,
+    "charge_all_context_frequency_tables": true,
+    "charge_headers_framing_codebooks_and_padding": true,
+    "primary_physical_metric": "global_ctxpq_bpw - candidate_ctxpq_bpw"
+  },
+  "row_split": {
+    "fit_fraction": 0.5,
+    "seed": 2026080202,
+    "heldout_metric": "global index cross entropy minus conditional index cross entropy minus transmitted side-latent cross entropy"
+  },
+  "crop_stage": {
+    "source_glob": "work/synthesis_calibrated_vq_v3/cross_projection_weights/layer{layer}_{projection}_rows256_*.npz",
+    "development_layers": [0, 10],
+    "confirmation_layers": [20, 25],
+    "projections": ["q_proj", "k_proj", "v_proj", "o_proj", "up_proj", "down_proj"],
+    "scope_label": "multi-layer deterministic 256-row crops",
+    "support_limit": "crop stage may select a context candidate but cannot establish full-matrix support"
+  },
+  "permutation_contract": {
+    "candidate_methods": ["row_histogram", "decision_tree", "learned_hyperprior"],
+    "seed_base": 2026080301,
+    "count": 999,
+    "permutation_unit": "one shared row permutation per endpoint and replicate is applied to every candidate, separately within fit and held-out rows",
+    "preserves": "class sizes in each split, fixed PQ indices, codebooks, side-label rate, endpoint weight",
+    "primary_statistic": "maximum across side-context candidates of confirmation aggregate heldout net gain bpw",
+    "multiple_model_control": "maxT family-wise permutation test",
+    "pass_p": 0.01
+  },
+  "crop_gate": {
+    "all_complete_streams_roundtrip": true,
+    "minimum_confirmation_aggregate_physical_gain_bpw": 0.01,
+    "minimum_positive_confirmation_endpoint_fraction": 0.6666666666666666,
+    "require_positive_attention_aggregate": true,
+    "require_positive_ffn_aggregate": true,
+    "require_positive_each_confirmation_layer_aggregate": true,
+    "require_positive_confirmation_heldout_net_gain": true,
+    "require_familywise_permutation_p_at_most": 0.01,
+    "pass_action": "freeze winning context and run full-matrix gate",
+    "fail_action": "do not start joint conditional-rate PQ optimization"
+  },
+  "full_stage": {
+    "layers": [0, 10, 20, 25],
+    "projections": ["o_proj", "gate_proj", "up_proj", "down_proj"],
+    "source_policy": "prefer verified 210 artifacts; otherwise use strict HTTP range extraction from the identical public checkpoint with SHA manifests",
+    "synthetic_fallback_allowed": false,
+    "context_candidates": ["global", "crop_gate_winner"],
+    "permutation_count": 999
+  },
+  "full_gate": {
+    "minimum_aggregate_physical_gain_bpw": 0.01,
+    "minimum_positive_endpoint_fraction": 0.75,
+    "require_positive_each_projection_median": true,
+    "require_positive_each_layer_median": true,
+    "require_positive_aggregate_heldout_net_gain": true,
+    "require_permutation_p_at_most": 0.01,
+    "pass_action": "open conditional ECVQ gate",
+    "fail_action": "retain fixed-index context result and stop before joint optimization"
+  },
+  "conditional_ecvq_stage": {
+    "status": "closed_until_full_gate_passes",
+    "allowed_mutation": "PQ assignment objective may add lambda times conditional code length under the frozen winning context; source, block layout, codebook cardinality, splits, and evaluator stay fixed",
+    "required_comparison": "same distortion versus complete executable rate against fixed-index recoding and global entropy-constrained PQ",
+    "no_claim_before_gate": true
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "combined_gate_pass": true,
+  "complete_physical_gain_bits": 3741840,
+  "complete_physical_gain_bpw": 0.1218046875,
+  "empirical_upper_tail_p": 0.058823529411764705,
+  "heldout_gain_gate_pass": true,
+  "heldout_index_gain_bits": 1941715.5885295607,
+  "heldout_index_gain_bpw": 0.12641377529489328,
+  "heldout_weight_count": 15360000,
+  "minimum_gain_gate_bpw": 0.01,
+  "minimum_gain_gate_pass": true,
+  "minimum_resolvable_empirical_p": 0.058823529411764705,
+  "null_gate_pass": true,
+  "null_mean_complete_physical_gain_bpw": -0.0029481770833333335,
+  "null_q95_complete_physical_gain_bpw": -0.0027712890625,
+  "null_seed_count": 16,
+  "primary_class_count": 16,
+  "projection_count": 3,
+  "real_beats_null_q95": true,
+  "scope": "full",
+  "verdict": "SUPPORTED",
+  "weight_count": 30720000
+}

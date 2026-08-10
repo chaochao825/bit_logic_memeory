@@ -603,4 +603,4 @@ pytest -q
 
 Randomized operations use recorded deterministic seeds. Published result rows
 record model/tensor identity, hashes, tool settings, and fallback status.
-The reviewed local baseline is `237 passed, 1 skipped`.
+The release regression baseline is `283 passed, 1 skipped`.

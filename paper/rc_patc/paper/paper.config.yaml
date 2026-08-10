@@ -1,0 +1,30 @@
+topic: "What Survives Ternarization? Row-Conditioned, Projection-Adaptive Coding for Native BitNet Weights"
+method_name: RC-PATC
+workflow_mode: standard
+target_venue: MLSys
+preferred_venues:
+  - MLSys
+  - arXiv
+template: IEEEtran
+style_mode: neutral
+evidence_as_of: 2026-08-07
+runtime:
+  conda_env: /home/wangmeiqi/zhuoziying/env/bitnet
+  python: /home/wangmeiqi/zhuoziying/env/bitnet/bin/python
+source_policy:
+  require_primary_sources: true
+  require_published_version_if_available: true
+  forbid_cross_model_leaderboard_claims: true
+  require_complete_physical_rate: true
+claim_policy:
+  allowed_statuses:
+    - verified
+    - verified_with_bounded_scope
+    - supported_inference
+    - planned
+  planned_marker: "[OPEN]"
+  exact_fallback_default: true
+review_policy:
+  independent_review_required: true
+  single_review_agent: true
+  required_report: reviews/paper_review.md

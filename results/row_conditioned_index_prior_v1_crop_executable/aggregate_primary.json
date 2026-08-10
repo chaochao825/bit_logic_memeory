@@ -1,0 +1,21 @@
+{
+  "combined_gate_pass": true,
+  "complete_physical_gain_bits": 44896,
+  "complete_physical_gain_bpw": 0.07307291666666667,
+  "heldout_gain_gate_pass": true,
+  "heldout_index_gain_bits": 40125.592572839596,
+  "heldout_index_gain_bpw": 0.13061716332304557,
+  "heldout_weight_count": 307200,
+  "minimum_gain_gate_bpw": 0.01,
+  "minimum_gain_gate_pass": true,
+  "null_gate_pass": true,
+  "null_mean_complete_physical_gain_bpw": -0.031134440104166668,
+  "null_q95_complete_physical_gain_bpw": -0.025589192708333333,
+  "null_seed_count": 16,
+  "primary_class_count": 16,
+  "projection_count": 3,
+  "real_beats_null_q95": true,
+  "scope": "crop",
+  "verdict": "EXPLORATORY_ONLY",
+  "weight_count": 614400
+}

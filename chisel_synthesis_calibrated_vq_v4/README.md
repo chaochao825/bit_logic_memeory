@@ -36,5 +36,6 @@ forms that are inconvenient for the available Yosys flow. The
 emitted production modules contain no `initial`, file I/O, DPI,
 or runtime weight memory.
 
-See [VALIDATION_AND_SYNTHESIS.md](VALIDATION_AND_SYNTHESIS.md) for
-VCS, Yosys, Icarus, and Design Compiler evidence.
+See the [scientific audit](../results/synthesis_calibrated_vq_v4/scientific_audit_report.md)
+and [independent rereview](../reviews/synthesis_calibrated_vq_v4_rereview.md)
+for VCS, Yosys, Icarus, and Design Compiler evidence.

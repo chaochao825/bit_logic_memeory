@@ -1,0 +1,85 @@
+{
+  "endpoint_result_sha256": {
+    "layer0_down_proj": "59722fc29c501ad238ea1e3f6903b861f9cd4d76bb7da17d0cb8f543e5382293",
+    "layer0_gate_proj": "98b4904c8d91395ff0d2fb713b3693ce93db52f3f16c1c3e7f9340be5eba5d5f",
+    "layer0_k_proj": "dab7c9e2fd5aa845781bb92dfdf3c7ff8e080741f9cfdba0f71243db12140403",
+    "layer0_o_proj": "4410bba2e9d08a9eb702e3e0e0095bb36ba7bbd2410d54288cf5d0a4d47b0278",
+    "layer0_q_proj": "9cea937ec72956cf48a730807297279868c8c3ebc4ff666b30db3e14ef88a937",
+    "layer0_up_proj": "8884af5d482b6639acf010f5635819b947f921c45a7cc5d7a4c83ce5eee6ec60",
+    "layer0_v_proj": "e4053c613e16b649af7fd4ebdda0dd0a99fe4ead8288150af440ae024b84f3ea",
+    "layer10_down_proj": "e765f1ce05848bc6e81dfa31f75eaf65436f7a5fd403a8acbc47dbd6d3d50744",
+    "layer10_gate_proj": "67b151a00ae6b6e2d60a3ef8dfab77c11fb98f2b949fedab115cfd47065c210e",
+    "layer10_k_proj": "8e33fed9164020330e1da7a6702a3ab6715139acdc49ef778af7f20196a756bf",
+    "layer10_o_proj": "f8373b4300cb6afbdf3a8d13a5f07497214a170d1c22221c56954be5bcb53a2b",
+    "layer10_q_proj": "905267085558e39ea24e8c15aa1efba2aea0d72b5e8d49c248a9860aabae9064",
+    "layer10_up_proj": "e3d0bb206f21b2bd457c3f4fc50ed78ef919868d1bd0b66834ba25af375b414a",
+    "layer10_v_proj": "b51e180abef5293da041e9f46fb5c20b15883af613403af930ec60efbc93c079",
+    "layer20_down_proj": "41379c4698a6540b5bce62f8938237ca4674a78ad232a9ff3a691a0281488b72",
+    "layer20_gate_proj": "83748cf54276b413b7c1516942421f73853877f23402ce25104c57d3225a5ca7",
+    "layer20_k_proj": "7a39928c5e1c1c3797fe06a0d101b878b9eeef531e111a4559355785f82e2c63",
+    "layer20_o_proj": "cb6b983cc9060abd8392fb15702daa72be9361c0b92592b6fa4a25df053dd79d",
+    "layer20_q_proj": "f6222906851d248cd2a8be964360a22dfbf65deb58cc30df402d561724f0460c",
+    "layer20_up_proj": "461e7a467f010ea485028c30b4a5af4e65df5a88a231c98f0d1645f5b007cb5d",
+    "layer20_v_proj": "067fca17d1689d85ce7cef1f0bb5531fba5f77bd90216ba02fff30313b7dabb0",
+    "layer25_down_proj": "5dc4e7cb91cb54b514dee48b0be37f04bb6d0315ee56252332ded2072d21f1c2",
+    "layer25_gate_proj": "b47618a84be682cdfd3495d558deea09d8604926fd1bc162d2e95957e9a5ebe7",
+    "layer25_k_proj": "d936c291056553cd3145db72e368fe37ab9413b4653b5c565da219069f4fcd07",
+    "layer25_o_proj": "9c87d412328cd44814f194a535d98cdc46f20d15a81d647ebdc96fb1af0ad667",
+    "layer25_q_proj": "19d0e243caba44c56732493aed05554f9d39822d7c89924d73a0a772672ff799",
+    "layer25_up_proj": "0bdc2e44f2d51c73091386c50e9457e31b2fb74c5e162b6e40ecbe8091768e39",
+    "layer25_v_proj": "207da5e18eba6ab8a0db397d6d92d3aa0136f5836117983ba5a2fecd6617a02a"
+  },
+  "files": [
+    {
+      "bytes": 5278,
+      "path": "protocol.json",
+      "sha256": "816d09a640492e4309be4d2c40e074bf292965538c5d36be8b76cb8533f1b5e1"
+    },
+    {
+      "bytes": 212,
+      "path": "RUN_COMMAND.txt",
+      "sha256": "0ede14e0f0e133e132d61e1093c03f468d16863130a720f80c38b4405b5c22b3"
+    },
+    {
+      "bytes": 250,
+      "path": "runtime_environment.json",
+      "sha256": "b3a0692a3a3fc303823b34715a4fb5d48b569f32729da62ab9b4e62bcb699708"
+    },
+    {
+      "bytes": 6872,
+      "path": "endpoint_results.csv",
+      "sha256": "d915e7b3e5b166993829b1d759da2f480315ca33edd6eadf54e08b9738043b67"
+    },
+    {
+      "bytes": 86064,
+      "path": "control_results.csv",
+      "sha256": "8e745455fef7a16168237fdd2fa2831f44048c45b8a8f3ba3a12508b8fbe6c44"
+    },
+    {
+      "bytes": 1643,
+      "path": "control_aggregates.csv",
+      "sha256": "2aeb484e289d2968d0471cd5ed04e5fd2955d041a59bd49f773c40b0021e1c34"
+    },
+    {
+      "bytes": 4091,
+      "path": "decode_benchmarks.csv",
+      "sha256": "e01f28afc68defa65430547424efec72ffa8b6cdad4b5603b8ebde983332e7be"
+    },
+    {
+      "bytes": 1906,
+      "path": "full_gate.json",
+      "sha256": "93e741f01ac8d6477afca688d3813b317c699f178f066e57084412aea0989d52"
+    },
+    {
+      "bytes": 486,
+      "path": "benchmark_summary.json",
+      "sha256": "691a1b2ceff6521146604c7d02509b0c83422bc058fa1c3ef526e9cd5c287048"
+    },
+    {
+      "bytes": 6317,
+      "path": "ATTENTION_ADAPTIVE_FULL_RESULT.md",
+      "sha256": "e8266d8d41ea76300ba66444535e9b80d82c7147f6f05e48d7d1082f43aa979e"
+    }
+  ],
+  "generated_at_epoch_seconds": 1785924082.067633
+}

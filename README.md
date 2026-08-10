@@ -7,10 +7,31 @@ tracks:
 2. task-aware lossy VQ/PQ at complete executable rate;
 3. fixed-model hardwired compute with no runtime scalar-weight read.
 
-The authoritative positioning, decision gates, and immediate roadmap are in
+Start with the
+[complete research history](RESEARCH_HISTORY_LEDGER.md). It includes positive,
+negative, invalid, superseded, parked, and planned work; the project does not
+hide failed reviews or abandoned directions behind the latest result.
+
+The three track-level evidence boundaries are in
 [BitNet Ternary Weight Research Mainline](docs/RESEARCH_MAINLINE.md). A positive
 storage result is not a hardware result, a layer-output distortion result is
 not full-model quality, and a structural RTL reduction is not mapped PPA.
+The accepted system direction is
+[Information-to-Topology](docs/INFORMATION_TO_TOPOLOGY_MAINLINE.md). The latest
+transfer gate and resulting scientific refinement are summarized in
+[Source-Function Mainline Decision](docs/SOURCE_FUNCTION_MAINLINE_DECISION.md):
+the static block-diagonal allocator is Negative under its frozen rule, while
+Conditional Functional Rate-Distortion remains a bounded hypothesis rather
+than another codec proposal.
+The proposed non-incremental refinement is
+[Functional Topology Resynthesis](docs/FUNCTIONAL_TOPOLOGY_RESYNTHESIS_PROPOSAL.md):
+search the task-equivalent ternary class for a cheaper directly mapped
+representative instead of reconstructing the original random-looking
+checkpoint. It remains pending explicit researcher acceptance and a positive
+common-boundary gate.
+The evidence-first reassessment of theory, experimental strength, novelty, and
+the proposed row-conditioned projection-adaptive codec is in the
+[BitNet Ternary Mainline Technical Report](docs/BITNET_TERNARY_MAINLINE_TECHNICAL_REPORT.md).
 The latest whole-projection gate is the
 [BitNet Mainline Full-Projection Validation](results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md).
 The central measured signal is row-wise ternary-distribution heterogeneity and
@@ -37,8 +58,8 @@ fixed expressions. Runtime-coded VQ still stores indices; direct hardwire
 stores no runtime scalar ternary weights.
 
 For a single cross-stage view of the direct hardwired, pair-fusion, Signed
-CSE, VQ, hierarchical VQ, synthesis-calibrated hybrid, and streaming side
-experiments, see
+CSE, VQ, hierarchical VQ, synthesis-calibrated hybrid, entropy/context models,
+Source-Function transfer, and streaming side experiments, see
 [Current Methods and Results](CURRENT_METHODS_AND_RESULTS.md). It records the
 metric definitions and claim boundaries used below.
 
@@ -60,6 +81,10 @@ hardwired and synthesis-calibrated evidence remains linked below.
 | Strict synthesis-calibrated hybrid V4 | PASS on tested crops | Sparse correction task-positive; source compression Negative; exact hardware Local/Mixed |
 | Direct lossless entropy full projection | PASS on Q/K/V `3200x3200` | Exact rate Positive; Python deployment throughput insufficient |
 | Entropy-constrained task-PQ full projection | Integrity PASS | V-only PPL PASS; Q/K/joint FAIL |
+| Row-conditioned fixed-index recoding | Full Q/K/V round-trip PASS | `0.121805 bpw` coding gain; novelty/attribution bounded |
+| Multi-layer context-prior crop gate | 144/144 streams PASS | Attention positive, FFN negative; broad gate FAIL |
+| Attention-adaptive full-matrix gate | 28 endpoints and 144 controls PASS | `0.113228 bpw` Q/K/V gain; trained-structure attribution FAIL |
+| Source-Function allocation transfer V1 | Source/stream/split closure PASS | Cross-model signal strong; frozen aggregate transfer Negative |
 | Streaming hybrid state V0 | Component checks PASS | Separate side study; Mixed/Negative |
 
 ## Prior Synthesis-Calibrated Hybrid V4
@@ -274,7 +299,7 @@ under [`rtl/`](rtl), and self-checking testbenches under [`sim/`](sim).
 pytest -q
 ```
 
-The current regression baseline is `237 passed, 1 skipped`; the skip is an
+The release regression baseline is `283 passed, 1 skipped`; the skip is an
 optional-dependency check.
 Original model checkpoints, training `.npz` payloads, activations, private EDA
 libraries, credentials, build caches, simulator logs, and archived netlists

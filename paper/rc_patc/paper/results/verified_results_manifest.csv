@@ -1,0 +1,19 @@
+Claim_ID,Metric,Value,Unit,Scope,Status,Authoritative_Source,Notes
+C2,enumerative_qkv_rate,1.263964,bpw,"layer 0; full Q/K/V; 3x3200x3200",verified,results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md,Exact round-trip
+C2,row_cluster_qkv_rate,1.280073,bpw,"layer 0; full Q/K/V; 16 shared rANS tables",verified,results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md,Exact round-trip
+C3,all_qkv_global_rate,1.113517,bpw,"layers 0/10/20/25; 12 fixed PQ-index endpoints",verified,results/attention_adaptive_full_v1/endpoint_results.csv,Complete executable stream accounting
+C3,all_qkv_row_conditioned_rate,1.013914,bpw,"layers 0/10/20/25; 12 fixed PQ-index endpoints",verified,results/attention_adaptive_full_v1/endpoint_results.csv,Complete executable stream accounting
+C3,all_qkv_gain,0.099603,bpw,"layers 0/10/20/25; 12 fixed PQ-index endpoints",verified,results/attention_adaptive_full_v1/endpoint_results.csv,All 12 endpoints have positive physical gain
+C3,all_projection_gain,0.024695,bpw,"layers 0/10/20/25; Q/K/V/O/gate/up/down",verified,results/attention_adaptive_full_v1/endpoint_results.csv,Non-QKV projections retain global streams
+C4,confirmation_matched_marginal_q95,-0.003772,bpw,"layers 20/25; matched-marginal iid controls",verified,results/attention_adaptive_full_v1/full_gate.json,Excludes a global-marginal explanation
+C4,confirmation_per_row_shuffle_q95,0.108971,bpw,"layers 20/25; row-preserving shuffle controls",verified,results/attention_adaptive_full_v1/full_gate.json,Retains nearly all contextual-rate gain
+C4,real_minus_row_shuffle_q95,0.004256,bpw,"layers 20/25; frozen 0.03-bpw attribution gate",verified,results/attention_adaptive_full_v1/full_gate.json,Gate fails; no within-row-grammar claim
+C5,q_only_wikitext_ppl_delta,4.479,percent,"layer 0 replacement; task-aware PQ",verified,results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md,Fails frozen 1-percent gate
+C5,k_only_wikitext_ppl_delta,2.511,percent,"layer 0 replacement; task-aware PQ",verified,results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md,Fails frozen 1-percent gate
+C5,v_only_wikitext_ppl_delta,0.587,percent,"layer 0 replacement; task-aware PQ",verified,results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md,Passes frozen 1-percent gate
+C5,v_only_c4_ppl_delta,0.273,percent,"layer 0 replacement; task-aware PQ",verified,results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md,Passes frozen 1-percent gate
+C5,qkv_joint_wikitext_ppl_delta,8.561,percent,"layer 0 joint replacement; task-aware PQ",verified,results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md,Fails frozen 1-percent gate
+C6,qk_exact_v_lossy_rate,1.218990625,bpw,"layer 0; integer-bit composition of three standalone streams",supported,results/mainline_full_projection_v1/MAINLINE_FULL_PROJECTION_REPORT.md,"Display as 1.218991; no unified container or cross-layer run"
+C8,global_python_decode_time,26.789293,seconds,"12 Q/K/V endpoints; isolated alternating-order benchmark",verified,results/attention_adaptive_full_v1/sequential_decode_benchmark.json,No speed claim
+C8,row_conditioned_python_decode_time,31.195902,seconds,"12 Q/K/V endpoints; isolated alternating-order benchmark",verified,results/attention_adaptive_full_v1/sequential_decode_benchmark.json,All contextual endpoints slower
+C8,io_break_even_bandwidth,0.347183,MB_per_second,"12 Q/K/V endpoints; isolated alternating-order benchmark",verified,results/attention_adaptive_full_v1/sequential_decode_benchmark.json,Offline storage result only

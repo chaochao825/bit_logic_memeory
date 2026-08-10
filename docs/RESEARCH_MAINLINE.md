@@ -1,5 +1,11 @@
 # BitNet Ternary Weight Research Mainline
 
+> **Track contract, not the latest project decision.** This document preserves
+> the exact-storage, lossy-codec, and hardwire track boundaries established
+> before the later transfer gates. The accepted project-level mainline is now
+> [Information-to-Topology](INFORMATION_TO_TOPOLOGY_MAINLINE.md), refined by
+> the [Source-Function transfer decision](SOURCE_FUNCTION_MAINLINE_DECISION.md).
+
 ## 1. Positioning
 
 This repository now treats three questions as orthogonal research tracks:

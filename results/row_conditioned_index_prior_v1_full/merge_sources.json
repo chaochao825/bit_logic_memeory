@@ -1,0 +1,23 @@
+[
+  {
+    "artifact_manifest_sha256": "ba8c38effb8846f2c6d5b0153cf010088e80660ff13235581c174fc783feeba2",
+    "input_dir": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\row_conditioned_full_parts\\q_proj",
+    "projections": [
+      "q_proj"
+    ]
+  },
+  {
+    "artifact_manifest_sha256": "636952d0368fce517172d9f660124f882b65260dc431efc9708d210c1ca01581",
+    "input_dir": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\row_conditioned_full_parts\\k_proj",
+    "projections": [
+      "k_proj"
+    ]
+  },
+  {
+    "artifact_manifest_sha256": "0e44d433013821b6006fb2da837cd64002fd0ff4c8dbbc80dfaacdbd9ae44b53",
+    "input_dir": "E:\\Codex_work\\ssh_experiment\\bit_logic_memeory_github\\work\\row_conditioned_full_parts\\v_proj",
+    "projections": [
+      "v_proj"
+    ]
+  }
+]

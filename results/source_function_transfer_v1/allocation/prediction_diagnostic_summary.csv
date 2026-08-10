@@ -1,0 +1,4 @@
+scope,fold_target_count,defined_source_cost_count,defined_calibration_source_function_count,defined_selection_split_count,mean_source_cost_spearman,mean_calibration_source_function_spearman,mean_selection_split_spearman
+all,25,25,25,25,0.3331711632021229,0.8971642475171887,0.9811642475171887
+cross_model,5,5,5,5,0.5322689075630251,0.9110924369747899,0.9885714285714287
+within_model_loo,20,20,20,20,0.28339672711189745,0.8936822001527884,0.9793124522536287
